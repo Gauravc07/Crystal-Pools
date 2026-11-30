@@ -1,9 +1,8 @@
-import { lazy, Suspense, useState, useEffect, useRef } from 'react';
+import { lazy, Suspense, useEffect, useRef } from 'react';
 import type { ReactNode } from 'react';
 import { Routes, Route, Navigate, useLocation, useParams } from 'react-router-dom';
 import { useLenis } from './SmoothScroll';
 import { AnimatePresence, motion } from 'motion/react';
-import PageLoader from './PageLoader';
 import NotFound from '../pages/NotFound';
 
 const Home                     = lazy(() => import('../pages/Home'));
@@ -65,7 +64,6 @@ const PageWrapper = ({ children }: { children: ReactNode }) => {
 export default function AnimatedRoutes() {
   const location = useLocation();
   const lenis = useLenis();
-  const fillTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   // Google Analytics (added by the server when configured) only records the first page load;
   // report later in-app navigations as page views too.
@@ -83,45 +81,19 @@ export default function AnimatedRoutes() {
     return () => clearTimeout(t);
   }, [location.pathname]);
 
-  const [isInitialLoad, setIsInitialLoad] = useState(() => {
-    try { return sessionStorage.getItem('cp-loaded') === null; }
-    catch { return true; }
-  });
-
+  // Every visit lands directly on the page (no intro screen); a new page starts at the top.
   useEffect(() => {
-    return () => {
-      if (fillTimerRef.current !== null) clearTimeout(fillTimerRef.current);
-    };
-  }, []);
-
-  useEffect(() => {
-    if (!isInitialLoad && !location.hash) {
+    if (!location.hash) {
       if (lenis) {
         lenis.scrollTo(0, { immediate: true });
       } else {
         window.scrollTo(0, 0);
       }
     }
-  }, [location.pathname, isInitialLoad, location.hash, lenis]);
-
-  const handleFillComplete = () => {
-    fillTimerRef.current = setTimeout(() => {
-      try { sessionStorage.setItem('cp-loaded', '1'); } catch {}
-      setIsInitialLoad(false);
-    }, 500);
-  };
+  }, [location.pathname, location.hash, lenis]);
 
   return (
     <>
-      <AnimatePresence mode="wait">
-        {isInitialLoad && (
-          <PageLoader 
-            key="loader"
-            onFillComplete={handleFillComplete} 
-          />
-        )}
-      </AnimatePresence>
-
       <Suspense fallback={<PageFallback />}>
         <AnimatePresence mode="wait">
           <Routes location={location}>
