@@ -7,7 +7,7 @@ const TABLES = ['doc_counter', 'drawing', 'drawing_revision', 'event', 'frp_conf
 const FUNCTIONS = ['actor', 'add_drawing_revision', 'blank', 'bootstrap_admin', 'can_upload_drawing', 'columns', 'create_drawing', 'create_staff', 'ensure_staff',
   'export_workspace', 'fail', 'frp_build', 'frp_details', 'frp_generate', 'frp_next_ref', 'frp_num', 'frp_payments', 'get', 'is_staff', 'log', 'next_no', 'num',
   'password_changed', 'preview_frp', 'put', 'regenerate_frp_quote', 'related', 'require_role', 'rerun_frp_agent', 'review_drawing_revision', 'review_frp_quote', 'save_frp_prices',
-  'set_frp_special_price', 'set_staff', 'submit_drawing_revision', 'submit_frp_requirement', 'touch', 'workspace_state'];
+  'set_frp_discount', 'set_frp_special_price', 'set_staff', 'submit_drawing_revision', 'submit_frp_requirement', 'touch', 'workspace_state'];
 
 test('the cac schema holds only the vault and FRP tables and the functions they use', async t => {
   const { all } = await setup(t);
@@ -51,7 +51,7 @@ test('staff can read but never write tables directly; outsiders and helpers are 
   const { db, admin, rpc } = await setup(t);
   await assert.rejects(as(db, { user: admin }, tx => tx.query(`insert into cac.drawing (name, number, discipline, client) values ('Direct', 'X', 'FRP', 'Direct write')`)), /permission denied/);
   await assert.rejects(as(db, { user: admin }, tx => tx.query(`update cac.frp_price set rate = 1`)), /permission denied/);
-  assert.equal((await as(db, { user: admin }, tx => tx.query('select count(*)::int as n from cac.frp_price'))).rows[0].n, 27);
+  assert.equal((await as(db, { user: admin }, tx => tx.query('select count(*)::int as n from cac.frp_price'))).rows[0].n, 31);
   // A website admin (auth user without a cac.staff row) gets no rows and no workspace.
   await db.query(`insert into auth.users (id, email) values ('00000000-0000-0000-0000-0000000000aa', 'website@admin.test')`);
   const outsider = '00000000-0000-0000-0000-0000000000aa';
@@ -67,7 +67,7 @@ test('staff can read but never write tables directly; outsiders and helpers are 
   const state = await rpc('viewer', 'workspace_state');
   assert.equal(state.user.role, 'viewer');
   assert.deepEqual(Object.keys(state.records).sort(), ['drawing', 'drawing_revision', 'frp_quote', 'frp_requirement']);
-  assert.ok(state.frp.prices.length === 27 && state.frp.config.terms);
+  assert.ok(state.frp.prices.length === 31 && state.frp.config.terms);
 });
 
 test('admin backup exports the kept tables without passwords; others cannot export', async t => {

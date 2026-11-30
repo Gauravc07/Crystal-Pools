@@ -113,7 +113,7 @@ try {
   await form.getByLabel('Depth (ft)').fill('4.4');
   await form.getByText('729.6 sq ft').waitFor();
   await form.getByText('4 ft deep · 41,760 L').waitFor();
-  await form.getByText('650Ø · 100 kg · 2 hp').waitFor();
+  await form.getByText('450Ø · 100 kg · 1 hp').waitFor();
   assert.equal(await form.getByText('Package price from the FRP price list').count(), 0, 'Field staff do not see prices');
   await form.screenshot({ path: output + 'frp-requirement-form.png', animations: 'disabled' });
   await form.getByRole('button', { name: 'Submit requirement' }).click();
@@ -132,30 +132,30 @@ try {
   await sheet.getByText('Architect Mehta').waitFor();
   // The office changes a price; the agent regenerates; the office sends it to the site user with a remark.
   await sheet.getByRole('button', { name: 'Edit prices' }).click();
-  await sheet.getByLabel('Rate for Installation and testing (labour)').fill('45000');
+  await sheet.getByLabel(/Rate for FRP 2026 filtration package/).fill('140000');
   await sheet.getByText('You changed 1 price. Regenerate the quotation to apply it, then send it to Sagar Kale with a remark.').waitFor();
   assert.ok(await sheet.getByRole('button', { name: 'Approve and send' }).isDisabled(), 'Approval waits for the regenerated quotation');
   await sheet.screenshot({ path: output + 'frp-edit-prices.png', animations: 'disabled' });
   await sheet.getByRole('button', { name: 'Regenerate quotation' }).click();
-  await page.getByText(/regenerated the quotation as FRP\/SK\/.+-R1 at ₹7,23,680 \+ GST/).first().waitFor();
+  await page.getByText(/regenerated the quotation as FRP\/SK\/.+-R1 at ₹8,69,600 \+ GST/).first().waitFor();
   const regenerated = page.getByRole('dialog', { name: /^FRP\/SK\/.+-R1$/ });
   await regenerated.getByText(/^Changes from FRP\/SK\//).waitFor();
-  await regenerated.getByText('Installation and testing (labour): ₹50,000 → ₹45,000 per job').waitFor();
+  await regenerated.getByText(/FRP 2026 filtration package.*₹1,45,000 → ₹1,40,000/).waitFor();
   const remark = regenerated.getByLabel('Remark for Sagar Kale (optional)');
-  assert.match(await remark.inputValue(), /Revised: Installation and testing \(labour\)\. Package price ₹7,23,680 \+ GST \(was ₹7,28,680\)\./);
-  await remark.fill('Installation reduced to ₹45,000 as agreed with the customer.');
+  assert.match(await remark.inputValue(), /Package price ₹8,69,600 \+ GST \(was ₹8,74,600\)/);
+  await remark.fill('Filtration package reduced to ₹1,40,000 as agreed with the customer.');
   await regenerated.screenshot({ path: output + 'frp-send-to-site-user.png', animations: 'disabled' });
   await regenerated.getByRole('button', { name: 'Approve and send to Sagar Kale' }).click();
   await page.getByText(/approved and sent to Sagar Kale/).first().waitFor();
   await sheet.getByText('Approved', { exact: true }).first().waitFor();
-  await sheet.getByText('Installation reduced to ₹45,000 as agreed with the customer.').waitFor();
+  await sheet.getByText('Filtration package reduced to ₹1,40,000 as agreed with the customer.').waitFor();
   await sheet.getByRole('button', { name: 'Open proposal' }).click();
   const viewer = page.getByRole('dialog', { name: /^Proposal FRP\// });
   await viewer.locator('.fp-page').nth(3).waitFor();
   await page.evaluate(() => document.fonts.ready);
   assert.equal(await viewer.locator('.fp-page').count(), 4);
   assert.equal(await viewer.locator('.fp-draft').count(), 0, 'Approved proposals carry no draft mark');
-  await viewer.getByText('₹7,23,680').first().waitFor();
+  await viewer.getByText('₹8,69,600').first().waitFor();
   // Whole A4 pages, without the viewer toolbar.
   await page.setViewportSize({ width: 1440, height: 1300 });
   const hideToolbar = await page.addStyleTag({ content: '.fp-toolbar{visibility:hidden}' });
@@ -202,7 +202,7 @@ try {
   await signIn('sagar@cac.test', 'field-password-123');
   await page.getByRole('button', { name: /Mr Nilesh Shukla/ }).first().click();
   await page.getByRole('dialog', { name: 'Mr Nilesh Shukla' }).getByText('Remark from the office:').waitFor();
-  await page.getByRole('dialog', { name: 'Mr Nilesh Shukla' }).getByText('Installation reduced to ₹45,000 as agreed with the customer.').waitFor();
+  await page.getByRole('dialog', { name: 'Mr Nilesh Shukla' }).getByText('Filtration package reduced to ₹1,40,000 as agreed with the customer.').waitFor();
   await page.getByRole('dialog', { name: 'Mr Nilesh Shukla' }).screenshot({ path: output + 'frp-remark-for-site-user.png', animations: 'disabled' });
   await page.getByRole('dialog', { name: 'Mr Nilesh Shukla' }).getByRole('button', { name: 'Open quotation' }).click();
   await page.getByRole('dialog', { name: /^Proposal FRP\// }).locator('.fp-page').first().waitFor();

@@ -18,20 +18,24 @@ The `cac` schema holds ten tables: `staff`, `event` (audit log), `doc_counter` (
 ## Requirement forms and the FRP quotation agent
 
 - **Field staff login.** Settings → People & permissions → Add staff member, role *field (customer visits)*. Field staff see only **Requirements** and their own account: their own requirements, and the proposals made from them once approved, with the remark the office sent. They never see prices or any other record or file (row-level security closes every table to them).
-- **The form** (Requirements → New requirement → type *FRP (fiberglass) pool*): customer name, phone and site location (optionally email, address, visit date and who referred the customer), pool length, width and depth in feet, tile print colour and size, equipment, a 7" chemical dispenser, the optional upgrades the customer asked about, and notes for the office. Every equipment choice defaults to *Agent decides*. A live summary shows what the agent will prepare (office staff also see the package price).
+- **The form** (Requirements → New requirement → type *FRP (fiberglass) pool*): customer name, phone and site location (optionally email, address, visit date and who referred the customer), pool length, width and depth in feet, tile print colour and size, the optional upgrades the customer asked about (including a heated swimming pool and a heat pump), and notes for the office. The equipment is not chosen on the form: the agent sets it. Admin and commercial can also tick *Direct quotation*. A live summary shows what the agent will prepare (office staff also see the package price).
 - **What the agent does** on submit (requirement `REQ/<FY>/0001`, proposal `FRP/<initials of the person who took it>/<yy>/<Mon>/<nn>`):
   - water depth = depth − 0.4 ft; fiberglass surface = L×W + 2(L+W)×depth; volume = L×W×water × 29 L per cu ft (the convention in the Crystal Pools quotes)
-  - filtration flow = volume ÷ 4-hour turnover; 650Ø sand filter up to 16 m³/h, otherwise 700Ø (20 m³/h), with a note asking an engineer to size anything larger
-  - filter media 100 kg (650Ø) or 250 kg (700Ø); pump 1.5 hp up to 9 m³/h, otherwise 2 hp
-  - one RGB light per 90 sq ft of water surface (at least 2, an even number); 1 skimmer (2 above 450 sq ft); 1 jet (2 above 50,000 L); 1 drain; 1 ladder; 9 m hose up to 30 ft long, 11 m up to 40 ft, else 15 m
-  - every line is priced from the FRP price list; the package price is rounded to ₹10 and paid 50 / 40 / 10 %
+  - the sales rules (Nov 2026, migration 0015): the agent decides all equipment, and the form has no equipment choices
+  - filtration flow = volume ÷ 4-hour turnover, for information; a warning asks an engineer to size a pool above the filter's capacity
+  - filtration is one package: ₹1,45,000 for pools under 30 ft and ₹1,65,000 for 30 ft and above, with a 650Ø filter, 100 kg media and a 1.5 hp pump (650Ø from 30 ft; smaller pools use 700Ø only when the flow needs it)
+  - 2 skimmers; lights = perimeter (2 × (length + width)) ÷ 8, rounded up, at least 3; 1 jet (2 above 50,000 L); 1 drain; 1 ladder; 9 m suction hose under 30 ft long, 11 m from 30 ft
+  - the FRP shell is ₹1,000 per sq ft of fiberglass surface
+  - every line is priced from the FRP price list; the package price, after any discount, is rounded to ₹10 and paid 50 / 40 / 10 %
 - **Review** (admin or commercial, Quotations or Requirements): the proposal shows what the agent did and the internal price build-up.
+  - **Discount** takes a rupee amount off the package price, with a reason kept internally (the site user does not see it). It is a new version and waits for approval like a price change; enter 0 to remove it.
+  - **Direct quotation** (a tick box on the form, admin or commercial only) approves the quotation at once, with no approval or send step. Changes to a direct quotation are approved at once too.
   - **Edit prices** changes any rate on the quotation, package items and optional upgrades, for this customer only (the FRP price list does not change). The screen then asks you to **Regenerate quotation**: the agent prepares a new version (`-R1`, `-R2`) and lists what changed from the previous one. Office prices stay with the requirement, so later versions keep them until you choose *Back to price-list rates*.
   - **Approve and send** dates the quotation today and sends it to the person who took the requirement, with an optional remark (prefilled with what changed, without internal rates). They see it under Requirements.
   - **Special price** sets a negotiated package price with a reason; **Send back** returns the requirement to the person who took it with a note; **Re-run agent** reprices it from the current price list. Changing a requirement also prepares a new version and supersedes the previous one.
 - **Printing.** *Open proposal → Print / save PDF* prints 4 A4 pages named like `Quotation_Mr_Nilesh_Shukla_Mahabaleshwar_FRP_30x12_Proposal.pdf`. A proposal that is not approved carries a *DRAFT · NOT YET APPROVED* mark.
 - **FRP price list** (Settings, admin or commercial): rates before GST for every package item and optional upgrade (blank shows *Price on request*), proposal terms (validity, delivery, payment stages, warranty), the company details printed on the proposal, and the agent's constants. **Saving confirms the list.** Proposals cannot be approved until it is confirmed, and a proposal priced before the latest change must be re-run first.
-- **Default rates.** Where the Vishal Lakhani (Dec 2025) and Nikhil Kulkarni (Jan 2026) quotations priced an item, the default comes from them; the rest are estimates and are marked as such. The shell rate (₹735.86 per sq ft) is set so that the Mr Nilesh Shukla requirement (30 × 12 × 4.4 ft) comes to ₹7,28,680 with the other defaults. Check every rate before approving a real proposal.
+- **Default rates.** Where the Vishal Lakhani (Dec 2025) and Nikhil Kulkarni (Jan 2026) quotations priced an item, the default comes from them; the rest are estimates and are marked as such. Since migration 0015 the shell is ₹1,000 per sq ft (sales rule), the filtration package is set as above, and the price list is confirmed by the migration. The Mr Nilesh Shukla requirement (30 × 12 × 4.4 ft) now comes to ₹10,66,400 before any discount. Quotations prepared before 0015 need **Re-run agent** before they can be approved. Check every rate before approving a real proposal.
 
 ## Drawings vault
 
@@ -85,7 +89,7 @@ Node 20.6 or later.
 cac/src                              React staff app: main.jsx (shell, sign-in, settings, drawings vault), frp.jsx (requirements,
                                      proposals, price list, the printable proposal), api.js (the only Supabase access layer)
 cac/supabase/migrations/0001…0014    schema history; 0012 adds the FRP agent, 0013 removes everything but the vault and the agent,
-                                     0014 adds office price edits, remarks and "Referred by"
+                                     0014 adds office price edits, remarks and "Referred by", 0015 the sales rules, discounts and direct quotations
 cac/scripts                          setup (migrations + first admin), doctor (checks), sandbox (local try-out)
 cac/tests                            SQL tests (agent, vault, access) and the browser smoke test
 ```

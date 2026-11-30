@@ -43,19 +43,6 @@ const TILES = {
 const TILE_COLOURS = Object.keys(TILES);
 // The five upgrades on the Mr Nilesh Shukla proposal are offered by default.
 const DEFAULT_UPGRADES = ['water_descent_4ft', 'heat_pump', 'lion', 'dolphin', 'jacuzzi'];
-const range = (a, b) => Array.from({ length: b - a + 1 }, (_, i) => [String(a + i), String(a + i)]);
-const EQUIPMENT = [
-  { key: 'filter', label: 'Sand filter', options: [['650', '650Ø'], ['700', '700Ø']], show: e => `${e.filter}Ø` },
-  { key: 'mediaKg', label: 'Filter media', options: [['100', '100 kg'], ['150', '150 kg'], ['200', '200 kg'], ['250', '250 kg']], show: e => `${e.mediaKg} kg` },
-  { key: 'pumpHp', label: 'Re-circulation pump', options: [['1.5', '1.5 hp'], ['2', '2 hp']], show: e => `${ft(e.pumpHp)} hp` },
-  { key: 'lights', label: 'Underwater RGB lights', options: range(0, 12), show: e => e.lights },
-  { key: 'skimmers', label: 'Wall skimmers', options: range(1, 4), show: e => e.skimmers },
-  { key: 'jets', label: 'Turbo jet nozzles', options: range(0, 6), show: e => e.jets },
-  { key: 'drains', label: 'Drain points', options: range(0, 3), show: e => e.drains },
-  { key: 'suctionPoints', label: 'Suction points', options: range(0, 3), show: e => e.suctionPoints },
-  { key: 'ladders', label: 'SS ladders (4 steps)', options: range(0, 3), show: e => e.ladders },
-  { key: 'hoseM', label: 'Suction hose', options: [['9', '9 m'], ['11', '11 m'], ['15', '15 m']], show: e => `${e.hoseM} m` },
-];
 
 // ── Requirements page ──────────────────────────────────────────────────────
 export function RequirementsPage({ ctx, search }) {
@@ -100,12 +87,12 @@ function RequirementSheet({ ctx, requirement: x, close, edit, openQuote }) {
   const latest = quotes.find(q => q.id === x.quoteId);
   const mine = x.createdBy === state.user.id;
   const editable = canRequire(state) && (!field || mine);
-  const choice = (key, show) => d[key] == null ? 'Agent decides' : show;
   const officePrices = latest && !field ? officeEdits(latest) : [];
   const fields = [['Phone', x.phone], ['Email', x.email], ['Site location', x.location], ['Site address', x.address], ['Visit date', x.visitDate && day(x.visitDate)],
     ['Taken by', state.users.find(u => u.id === x.createdBy)?.name], ['Referred by', x.referredBy], ['Pool size', `${ft(d.lengthFt)} × ${ft(d.widthFt)} ft, ${ft(d.depthFt)} ft deep`],
     ['Tile print', `${d.tileColour}, ${d.tileSizeIn} × ${d.tileSizeIn} in`],
-    ['Equipment', EQUIPMENT.map(f => `${f.label}: ${choice(f.key, d[f.key] == null ? '' : f.options.find(o => o[0] === String(d[f.key]))?.[1] || d[f.key])}`).join(' · ') + ` · Chemical dispenser: ${d.dispenser ? 'yes' : 'no'}`],
+    ['Equipment', 'Set by the FRP quotation agent from the sales rules'],
+    ['Quotation', x.directQuote ? 'Direct: approved at once, with no approval step' : null],
     ['Optional upgrades', (d.upgrades || []).map(code => state.frp?.prices?.find(p => p.code === code)?.name || code).join(', ') || 'None'],
     ['Notes', d.notes], ['Office prices', officePrices.join(' · ')]].filter(([, v]) => v);
   return <Sheet large title={x.customerName} eyebrow={`${x.number} · FRP POOL REQUIREMENT`} close={close}>
@@ -129,8 +116,8 @@ const toDetails = d => Object.fromEntries(Object.entries(d).map(([k, v]) => [k, 
 
 function RequirementForm({ ctx, requirement, close, onSaved }) {
   const { state, notify, refresh } = ctx, field = isField(state);
-  const [values, setValues] = useState(() => requirement ? { customerName: requirement.customerName, phone: requirement.phone, email: requirement.email || '', location: requirement.location, address: requirement.address || '', visitDate: requirement.visitDate || '', referredBy: requirement.referredBy || '' }
-    : { customerName: '', phone: '', email: '', location: '', address: '', visitDate: todayIso(), referredBy: '' });
+  const [values, setValues] = useState(() => requirement ? { customerName: requirement.customerName, phone: requirement.phone, email: requirement.email || '', location: requirement.location, address: requirement.address || '', visitDate: requirement.visitDate || '', referredBy: requirement.referredBy || '', direct: !!requirement.directQuote }
+    : { customerName: '', phone: '', email: '', location: '', address: '', visitDate: todayIso(), referredBy: '', direct: false });
   const [details, setDetails] = useState(() => requirement ? fromSaved(requirement.details) : blankDetails());
   const [preview, setPreview] = useState(null), [previewError, setPreviewError] = useState(''), [error, setError] = useState(''), [saving, setSaving] = useState(false);
   const set = (k, v) => setValues(old => ({ ...old, [k]: v })), setD = (k, v) => setDetails(old => ({ ...old, [k]: v }));
@@ -178,12 +165,10 @@ function RequirementForm({ ctx, requirement, close, onSaved }) {
         <label>Tile size<select value={details.tileSizeIn} onChange={ev => setD('tileSizeIn', ev.target.value)}><option value="2">2 × 2 in</option><option value="1">1 × 1 in</option></select></label>
         <div className="fp-swatch-cell"><Swatch colour={details.tileColour} size={46}/></div>
       </div>
-      <h3 className="fp-form-title">Equipment <span>Leave “Agent decides” unless the customer asked for something specific.</span></h3>
-      <div className="form-grid fp-three">
-        {EQUIPMENT.map(f => <label key={f.key}>{f.label}<select value={details[f.key]} onChange={ev => setD(f.key, ev.target.value)}>
-          <option value="">Agent decides{e ? ` (${f.show(e)})` : ''}</option>{f.options.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>)}
-        <label className="fp-check"><input type="checkbox" checked={details.dispenser} onChange={ev => setD('dispenser', ev.target.checked)}/>7" chemical dispenser</label>
-      </div>
+      <h3 className="fp-form-title">Equipment <span>The FRP quotation agent sets the filtration, lights, skimmers, hose and fittings from the sales rules. Nothing to choose.</span></h3>
+      {canPrice(state) && <div className="form-grid">
+        <label className="fp-check wide"><input type="checkbox" checked={values.direct} onChange={ev => set('direct', ev.target.checked)}/>Direct quotation: approved at once, with no approval or send step</label>
+      </div>}
       <h3 className="fp-form-title">Optional upgrades the customer asked about</h3>
       <div className="fp-check-grid">{upgrades.map(u => <label key={u.code} className="fp-check"><input type="checkbox" checked={details.upgrades.includes(u.code)}
         onChange={ev => setD('upgrades', ev.target.checked ? [...details.upgrades, u.code] : details.upgrades.filter(c => c !== u.code))}/>{u.name}</label>)}</div>
@@ -296,16 +281,16 @@ function FrpQuoteSheet({ ctx, quote: x, close, open, show }) {
   const changes = changesFrom(prev, x);
   const [mode, setMode] = useState(''), [price, setPrice] = useState(x.specialPrice ?? ''), [reason, setReason] = useState(x.specialReason || ''), [note, setNote] = useState('');
   const [remark, setRemark] = useState(''), [rates, setRates] = useState({}), [working, setWorking] = useState(false), [error, setError] = useState('');
+  const [discount, setDiscount] = useState(''), [discountReason, setDiscountReason] = useState('');
   const regenerated = useRef(false);
   // A regenerated version opens ready to send, with a remark that says what changed.
   useEffect(() => {
-    setPrice(x.specialPrice ?? ''); setReason(x.specialReason || ''); setNote(''); setRates({}); setError('');
+    setPrice(x.specialPrice ?? ''); setReason(x.specialReason || ''); setNote(''); setRates({}); setError(''); setDiscount(''); setDiscountReason('');
     setMode(regenerated.current && x.status === 'draft' && !direct ? 'send' : '');
     setRemark(regenerated.current ? defaultRemark(prev, x) : '');
     regenerated.current = false;
   }, [x.id]);
   const cfg = state.frp?.config;
-  const stale = cfg?.pricesConfirmedAt && new Date(x.createdAt) < new Date(cfg.pricesConfirmedAt);
   const go = async (work, message, after) => { setWorking(true); setError(''); try { const result = await work(); await refresh(); notify(typeof message === 'function' ? message(result) : message); setMode(''); after?.(result); } catch (err) { setError(err.message); } finally { setWorking(false); } };
 
   // Price edits.
@@ -326,7 +311,8 @@ function FrpQuoteSheet({ ctx, quote: x, close, open, show }) {
     ['Package price', `${inr(x.total)} + GST${x.specialPrice != null ? ' (special price)' : ''}`], [x.status === 'approved' ? 'Valid till' : 'Prepared', x.status === 'approved' ? day(x.validTill) : dateTime(x.createdAt)],
     ['Requirement', `${p.requirementNumber} · taken by ${p.preparedBy?.name || '—'}`], req?.referredBy && ['Referred by', req.referredBy],
     x.approvedBy && [direct ? 'Approved' : 'Approved and sent', `${state.users.find(u => u.id === x.approvedBy)?.name || '—'} · ${dateTime(x.approvedAt)}`],
-    x.remark && ['Remark sent', x.remark]].filter(Boolean);
+    x.remark && ['Remark sent', x.remark],
+    p.discount > 0 && ['Discount', `${inr(p.discount)} off the package price`]].filter(Boolean);
   return <Sheet large title={x.reference} eyebrow={`FRP PROPOSAL · V${x.version}`} close={close}>
     <div className="fp-sheet-status"><StatusBadge map={QUOTE_STATUS} status={x.status}/><span className="muted">{x.name}</span></div>
     <div className="record-details">{fields.map(([k, v]) => <div className={`detail-field ${k === 'Remark sent' ? 'wide' : ''}`} key={k}><label>{k}</label><p>{v}</p></div>)}</div>
@@ -334,7 +320,6 @@ function FrpQuoteSheet({ ctx, quote: x, close, open, show }) {
     {priced && prev && changes.length > 0 && <div className="fp-changes"><strong>Changes from {prev.reference}</strong><ul>{changes.map((c, i) => <li key={i}>{c.text}</li>)}</ul>
       <span>Package price {inr(prev.total)} → {inr(x.total)} + GST</span></div>}
     {x.status === 'draft' && priced && !cfg?.pricesConfirmedAt && <p className="fp-issue warn">The FRP price list is not confirmed yet. Check it in Settings before approving.</p>}
-    {x.status === 'draft' && priced && stale && <p className="fp-issue warn">The price list changed after this proposal was prepared. Re-run the agent to reprice it.</p>}
     <div className="fp-actions">
       <Button primary={x.status !== 'draft' || !priced} onClick={() => open(x)}><Printer size={14}/>Open proposal</Button>
       {x.status === 'draft' && priced && <>
@@ -344,6 +329,7 @@ function FrpQuoteSheet({ ctx, quote: x, close, open, show }) {
         <Button onClick={() => setMode(mode === 'back' ? '' : 'back')}><Undo2 size={14}/>Send back</Button>
       </>}
       {priced && ['draft', 'approved'].includes(x.status) && <Button onClick={() => { setRates({}); setMode(mode === 'edit' ? '' : 'edit'); }}><Pencil size={14}/>Edit prices</Button>}
+      {priced && canPrice(state) && ['draft', 'approved'].includes(x.status) && <Button onClick={() => setMode(mode === 'discount' ? '' : 'discount')}>Discount</Button>}
       {priced && x.status !== 'superseded' && <Button disabled={working} onClick={() => go(() => rpc('rerun_frp_agent', { p_requirement: x.requirementId }), 'The agent prepared a new version from the current price list.', next => show ? show(next.id) : close())}><RefreshCw size={14}/>Re-run agent</Button>}
     </div>
     {mode === 'edit' && <div className="fp-panel">
@@ -371,6 +357,13 @@ function FrpQuoteSheet({ ctx, quote: x, close, open, show }) {
     {mode === 'price' && <div className="setting-form"><label>Package price before GST (₹)<input type="number" min="1" value={price} onChange={ev => setPrice(ev.target.value)}/></label><label>Reason<input value={reason} onChange={ev => setReason(ev.target.value)} placeholder="e.g. Festival offer agreed with the owner"/></label>
       <Button primary disabled={working} onClick={() => go(() => rpc('set_frp_special_price', { p_quote: x.id, p_price: price === '' ? null : Number(price), p_reason: reason }), 'Special price saved.')}>Save price</Button>
       {x.specialPrice != null && <Button disabled={working} onClick={() => go(() => rpc('set_frp_special_price', { p_quote: x.id, p_price: null, p_reason: '' }), 'Back to the price-list total.')}>Use price list</Button>}</div>}
+    {mode === 'discount' && <div className="setting-form">
+      <label>Discount off the package price, before GST (₹)<input type="number" min="0" step="1" value={discount} onChange={ev => setDiscount(ev.target.value)} placeholder={p.discount ? String(p.discount) : '0'}/></label>
+      <label>Reason (internal, not shown to the customer)<input value={discountReason} onChange={ev => setDiscountReason(ev.target.value)} placeholder="e.g. Repeat customer, paid in advance"/></label>
+      <p className="muted small-text">{x.status === 'approved' || direct ? 'The discount is a new version of the quotation.' : 'The discount is a new version. It waits for approval again, like a price change.'} Enter 0 to remove it.</p>
+      <div className="fp-actions"><Button primary disabled={working} onClick={() => go(() => rpc('set_frp_discount', { p_quote: x.id, p_amount: discount === '' ? 0 : Number(discount), p_reason: discountReason }),
+        next => `Discount saved. The agent prepared ${next.reference} at ${inr(next.total)} + GST.${direct ? '' : ' Approve it to send it on.'}`, next => show ? show(next.id) : close())}>Save discount</Button>
+        <Button onClick={() => setMode('')}>Cancel</Button></div></div>}
     {mode === 'back' && <div className="setting-form"><label>What needs to change<input value={note} onChange={ev => setNote(ev.target.value)} placeholder="e.g. Confirm the depth with the customer"/></label>
       <Button primary disabled={working} onClick={() => go(() => rpc('review_frp_quote', { p_quote: x.id, p_decision: 'returned', p_note: note }), 'Sent back to the person who took the requirement.')}>Send back</Button></div>}
     {error && <p className="error-inline" role="alert">{error}</p>}
@@ -380,6 +373,7 @@ function FrpQuoteSheet({ ctx, quote: x, close, open, show }) {
       <div className="fp-lines"><table><thead><tr><th>Item</th><th>Qty</th><th>Rate</th><th>Amount</th></tr></thead><tbody>
         {x.lines.map(l => <tr key={l.code}><td>{l.name}{l.edited && <small>Office price · list {l.listRate == null ? '—' : rupees(l.listRate)}</small>}</td><td>{num(l.qty)} {l.unit}</td><td>{l.rate == null ? '—' : rupees(l.rate)}</td><td>{rupees(l.amount)}</td></tr>)}
         <tr className="fp-sum"><td colSpan={3}>Sum of lines</td><td>{rupees(x.subtotal)}</td></tr>
+        {p.discount > 0 && x.specialPrice == null && <tr className="fp-sum"><td colSpan={3}>Discount</td><td>−{rupees(p.discount)}</td></tr>}
         <tr className="fp-sum"><td colSpan={3}>Package price{x.specialPrice != null ? ' (special)' : ''}</td><td>{inr(x.total)}</td></tr>
       </tbody></table></div></>}
     <h3 className="section-heading">Payment stages</h3>
