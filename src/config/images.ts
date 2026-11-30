@@ -3,7 +3,6 @@ export const IMAGES = {
     lightMode: '/images/hero/light-mode.webp',
     darkMode:  '/images/hero/dark-mode.webp',
     video:     '/images/hero/hero-video.mp4',
-    nightVideo: '/images/hero/night-video.mp4',
   },
   about: {
     hero:         '/images/about/hero.webp',
