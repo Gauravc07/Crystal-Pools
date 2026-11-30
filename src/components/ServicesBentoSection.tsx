@@ -12,7 +12,7 @@ const SLOTS = [
   { colSpanClass: "md:col-span-2 md:row-span-1", path: "/services/waterfall-fountain" },
   { colSpanClass: "md:col-span-1 md:row-span-1", path: "/services/pool-tiles" },
   { colSpanClass: "md:col-span-1 md:row-span-1", path: "/services/accessories" },
-  { colSpanClass: "md:col-span-2 md:row-span-1", path: "/services/readymade-pools" },
+  { colSpanClass: "md:col-span-2 md:row-span-1", path: "/readymade-swimming-pool" },
   { colSpanClass: "md:col-span-1 md:row-span-1", path: "/services/renovation" },
 ];
 

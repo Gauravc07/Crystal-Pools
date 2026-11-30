@@ -39,6 +39,8 @@ export default function EsteemedClientsSection() {
   const logos = c.list('clients.items')
     .filter(item => item.name.trim())
     .map((item, i) => ({ id: i, Icon: ICONS[i % ICONS.length], name: item.name, logo: item.logo ? pageImage(item.logo) : undefined }));
+  // Nothing to show until the client list is added in the admin panel: hide the whole section
+  if (logos.length === 0) return null;
   const half = Math.ceil(logos.length / 2);
   const topRowLogos = logos.slice(0, half);
   const bottomRowLogos = logos.slice(half).length ? logos.slice(half) : topRowLogos;

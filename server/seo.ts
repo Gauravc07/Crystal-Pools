@@ -306,6 +306,18 @@ function pageBody(page: PageSchema, site: SiteData) {
 }
 
 function pageExtras(page: PageSchema, site: SiteData): string[] {
+  if (page.id === 'service-consultancy') {
+    return [jsonLd({
+      '@context': 'https://schema.org',
+      '@type': 'Service',
+      name: 'Swimming Pool Consultant in India',
+      serviceType: 'Swimming pool consultancy',
+      description: pick(page, site, 'seo.description'),
+      provider: { '@id': `${SITE_URL}/#business` },
+      areaServed: { '@type': 'Country', name: 'India' },
+      url: `${SITE_URL}${page.path}`,
+    })];
+  }
   if (page.id !== 'contact') return [];
   const extras: string[] = [];
   const fields = allFields(page);
@@ -416,7 +428,8 @@ function sitemap(site: SiteData) {
   ].filter(Boolean).join('\n');
 
   const urls = [
-    ...PAGES.filter(p => p.id !== 'footer').map(p =>
+    // Pages that redirect (admin SEO > Redirects) are left out, so search engines are not sent to a redirect
+    ...PAGES.filter(p => p.id !== 'footer' && !site.redirects[p.path.toLowerCase()]).map(p =>
       entry(p.path, p.path === '/' || p.path === '/blogs' ? 'weekly' : 'monthly', p.path === '/' ? '1.0' : p.group === 'Main pages' ? '0.8' : '0.7')),
     ...site.cities.map(c => entry(`/swimming-pool-contractor/${c.slug}`, 'monthly', '0.8', c.updated_at)),
     ...site.projects.map(p => entry(`/projects/${p.slug}`, 'monthly', '0.6', p.updated_at)),
@@ -466,6 +479,10 @@ export async function handleSeoRequest(rawPath: string, shell: string, search = 
 
   // One address per page: no trailing slash
   if (path.length > 1 && path.endsWith('/')) return redirect(encodeURI(path.replace(/\/+$/, '') || '/') + search);
+
+  // Admin-managed redirects (SEO > Redirects) come before every page and the built-in list, so they always win
+  const managedRedirect = site.redirects[path.toLowerCase()];
+  if (managedRedirect && managedRedirect.to !== path) return redirect(managedRedirect.to, managedRedirect.status);
 
   const known = PAGES.find(p => p.id !== 'footer' && p.path === path);
   if (known) return page(renderBody(renderHead(shell, pageMeta(known, site), site), pageBody(known, site)));
@@ -535,10 +552,8 @@ export async function handleSeoRequest(rawPath: string, shell: string, search = 
     return page(renderBody(renderHead(shell, meta, site), body));
   }
 
-  // Redirects: admin-managed first, then a published city page, then the built-in list of old URLs
+  // Redirects: a published city page, then the built-in list of old URLs (admin redirects are checked above)
   const lower = path.toLowerCase();
-  const managed = site.redirects[lower];
-  if (managed && managed.to !== path) return redirect(managed.to, managed.status);
   const to = cityFromLegacy(lower, site) ?? LEGACY_REDIRECTS[lower];
   if (to && to !== path) return redirect(to + search);
 

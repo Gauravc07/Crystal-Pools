@@ -29,6 +29,7 @@ const PoolTiles                 = lazy(() => import('../pages/services/PoolTiles
 const Accessories               = lazy(() => import('../pages/services/Accessories'));
 const Renovation                = lazy(() => import('../pages/services/Renovation'));
 const ReadymadePools            = lazy(() => import('../pages/services/ReadymadePools'));
+const Consultancy               = lazy(() => import('../pages/services/Consultancy'));
 const SpecialtyInstallations    = lazy(() => import('../pages/products/SpecialtyInstallations'));
 const CityPage                  = lazy(() => import('../pages/CityPage'));
 const ProjectPage               = lazy(() => import('../pages/ProjectPage'));
@@ -143,6 +144,7 @@ export default function AnimatedRoutes() {
             <Route path="/services/pool-tiles" element={<PageWrapper><PoolTiles /></PageWrapper>} />
             <Route path="/services/accessories" element={<PageWrapper><Accessories /></PageWrapper>} />
             <Route path="/services/renovation" element={<PageWrapper><Renovation /></PageWrapper>} />
+            <Route path="/swimming-pool-consultant" element={<PageWrapper><Consultancy /></PageWrapper>} />
 
             <Route path="/products" element={<PageWrapper><Products /></PageWrapper>} />
             <Route path="/products/specialty-installations" element={<PageWrapper><SpecialtyInstallations /></PageWrapper>} />

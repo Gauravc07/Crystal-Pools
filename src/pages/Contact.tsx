@@ -106,6 +106,8 @@ export default function Contact() {
         }).catch(() => {});
       }
 
+      // GA4 conversion: a website enquiry was received
+      (window as unknown as { gtag?: (...args: unknown[]) => void }).gtag?.('event', 'generate_lead', { source_page: window.location.pathname });
       setStatus('success');
       setFields(EMPTY_FORM);
       setErrors({});
