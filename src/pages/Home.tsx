@@ -73,6 +73,11 @@ export default function Home() {
             alt={content.text('hero.alt')}
             className={`absolute inset-0 w-full h-full object-cover transition-opacity duration-1000 ${isDarkMode ? 'opacity-100' : 'opacity-0'}`}
           />
+          <CrossfadeVideo
+            src={IMAGES.hero.nightVideo}
+            className="absolute inset-0 w-full h-full object-cover"
+            isVisible={isDarkMode}
+          />
           <div className={`absolute inset-0 transition-opacity duration-1000 ${isDarkMode ? 'bg-linear-to-b from-black/80 via-black/10 to-transparent' : 'bg-linear-to-t from-black/60 via-transparent to-black/30'}`}></div>
         </div>
 
