@@ -12,6 +12,7 @@ import { turnkeyPage, waterFeaturesPage, poolTilesPage, renovationPage } from '.
 import { accessoriesPage } from './pages/accessories';
 import { readymadeServicePage } from './pages/readymadeService';
 import { consultancyPage } from './pages/consultancy';
+import { frpLandingPage } from './pages/frpLanding';
 import { productsPage } from './pages/products';
 import { specialtyPage } from './pages/specialty';
 import { galleryPage, blogListPage } from './pages/galleryBlog';
@@ -22,7 +23,7 @@ export const PAGES: PageSchema[] = [
   homePage, aboutPage, poolTypesPage, servicesPage, galleryPage, blogListPage, contactPage, footerContent,
   privatePools, commercialPools, recreationalPools, competitionPools,
   vanishingEdgePools, overflowPools, skimmerPools, readymadePools,
-  turnkeyPage, waterFeaturesPage, poolTilesPage, accessoriesPage, readymadeServicePage, renovationPage, consultancyPage,
+  turnkeyPage, waterFeaturesPage, poolTilesPage, accessoriesPage, readymadeServicePage, renovationPage, consultancyPage, frpLandingPage,
   productsPage, specialtyPage,
 ];
 

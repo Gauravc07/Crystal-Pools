@@ -29,6 +29,7 @@ const Accessories               = lazy(() => import('../pages/services/Accessori
 const Renovation                = lazy(() => import('../pages/services/Renovation'));
 const ReadymadePools            = lazy(() => import('../pages/services/ReadymadePools'));
 const Consultancy               = lazy(() => import('../pages/services/Consultancy'));
+const FrpLanding                = lazy(() => import('../pages/Frp'));
 const SpecialtyInstallations    = lazy(() => import('../pages/products/SpecialtyInstallations'));
 const CityPage                  = lazy(() => import('../pages/CityPage'));
 const ProjectPage               = lazy(() => import('../pages/ProjectPage'));
@@ -117,6 +118,7 @@ export default function AnimatedRoutes() {
             <Route path="/services/accessories" element={<PageWrapper><Accessories /></PageWrapper>} />
             <Route path="/services/renovation" element={<PageWrapper><Renovation /></PageWrapper>} />
             <Route path="/swimming-pool-consultant" element={<PageWrapper><Consultancy /></PageWrapper>} />
+            <Route path="/frp" element={<PageWrapper><FrpLanding /></PageWrapper>} />
 
             <Route path="/products" element={<PageWrapper><Products /></PageWrapper>} />
             <Route path="/products/specialty-installations" element={<PageWrapper><SpecialtyInstallations /></PageWrapper>} />
