@@ -15,7 +15,7 @@ const CompetitionSwimmingPools = lazy(() => import('../pages/CompetitionSwimming
 const VanishingEdgeSwimmingPools= lazy(() => import('../pages/VanishingEdgeSwimmingPools'));
 const OverflowTypeSwimmingPools = lazy(() => import('../pages/OverflowTypeSwimmingPools'));
 const SkimmerTypeSwimmingPools  = lazy(() => import('../pages/SkimmerTypeSwimmingPools'));
-const ReadymadeSwimmingPools    = lazy(() => import('../pages/ReadymadeSwimmingPools'));
+const ReadymadeLanding           = lazy(() => import('../pages/ReadymadeLanding'));
 const Services                  = lazy(() => import('../pages/Services'));
 const Products                  = lazy(() => import('../pages/Products'));
 const Gallery                   = lazy(() => import('../pages/Gallery'));
@@ -29,7 +29,6 @@ const Accessories               = lazy(() => import('../pages/services/Accessori
 const Renovation                = lazy(() => import('../pages/services/Renovation'));
 const ReadymadePools            = lazy(() => import('../pages/services/ReadymadePools'));
 const Consultancy               = lazy(() => import('../pages/services/Consultancy'));
-const FrpLanding                = lazy(() => import('../pages/Frp'));
 const SpecialtyInstallations    = lazy(() => import('../pages/products/SpecialtyInstallations'));
 const CityPage                  = lazy(() => import('../pages/CityPage'));
 const ProjectPage               = lazy(() => import('../pages/ProjectPage'));
@@ -108,7 +107,8 @@ export default function AnimatedRoutes() {
             <Route path="/vanishing-edge-swimming-pools" element={<PageWrapper><VanishingEdgeSwimmingPools /></PageWrapper>} />
             <Route path="/overflow-type-swimming-pools" element={<PageWrapper><OverflowTypeSwimmingPools /></PageWrapper>} />
             <Route path="/skimmer-type-swimming-pools" element={<PageWrapper><SkimmerTypeSwimmingPools /></PageWrapper>} />
-            <Route path="/readymade-swimming-pool" element={<PageWrapper><ReadymadeSwimmingPools /></PageWrapper>} />
+            <Route path="/readymade-swimming-pool" element={<PageWrapper><ReadymadeLanding /></PageWrapper>} />
+            <Route path="/frp" element={<Navigate to="/readymade-swimming-pool" replace />} />
 
             <Route path="/services" element={<PageWrapper><Services /></PageWrapper>} />
             <Route path="/services/turnkey-projects" element={<PageWrapper><TurnkeyProjects /></PageWrapper>} />
@@ -118,7 +118,6 @@ export default function AnimatedRoutes() {
             <Route path="/services/accessories" element={<PageWrapper><Accessories /></PageWrapper>} />
             <Route path="/services/renovation" element={<PageWrapper><Renovation /></PageWrapper>} />
             <Route path="/swimming-pool-consultant" element={<PageWrapper><Consultancy /></PageWrapper>} />
-            <Route path="/frp" element={<PageWrapper><FrpLanding /></PageWrapper>} />
 
             <Route path="/products" element={<PageWrapper><Products /></PageWrapper>} />
             <Route path="/products/specialty-installations" element={<PageWrapper><SpecialtyInstallations /></PageWrapper>} />

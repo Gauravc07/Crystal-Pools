@@ -31,7 +31,7 @@ const GROUPS: [string, string[]][] = [
   ['/vanishing-edge-swimming-pools', ['/vanishing.html', '/services/vanishing-edge-swimming-pools', '/user/vanishing_edge_swimming_pool', '/user/vanishing-edge-swimming-pool.html']],
   ['/overflow-type-swimming-pools', ['/overflow.html', '/services/overflow-type-swimming-pools', '/user/overflow_type_swimming_pool', '/user/overflow-type-swimming-pool.html']],
   ['/skimmer-type-swimming-pools', ['/skimmer.html', '/services/skimmer-type-swimming-pools', '/user/skimmer_type_swimming_pool', '/user/skimmer-type-swimming-pool.html']],
-  [READYMADE, ['/readymade-swimming-pools', '/fiberglass-swimming-pool', '/client-portable-swimming-pool', '/frp-articals.html', '/products-services/frp-swmming-pool', '/products-services/readymade-swimming-pools', '/products-services/readymade-swimming-pools/readymade-swimming-pools-2']],
+  [READYMADE, ['/readymade-swimming-pools', '/fiberglass-swimming-pool', '/client-portable-swimming-pool', '/frp', '/frp-articals.html', '/products-services/frp-swmming-pool', '/products-services/readymade-swimming-pools', '/products-services/readymade-swimming-pools/readymade-swimming-pools-2']],
   ['/services', ['/swimming-pool-services.html', '/swimming-pool-solutions.html', '/weoffer.html', '/products-and-services.html', '/services_group/services', '/user/services-products.html', '/products-services']],
   ['/services/turnkey-projects', ['/turnkey.html']],
   [TILES, ['/tiles.html', '/pooltilling.html', '/swimming-pool-tiles.html', '/swimmingpooltiles.html', '/products-services/pool-tiles', '/user/pool_tiles', '/user/pool-tiles.html']],
