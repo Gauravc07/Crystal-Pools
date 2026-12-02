@@ -24,11 +24,12 @@ test('the agent reproduces the Mr Nilesh Shukla proposal from his requirement', 
   const { requirement, quote } = await as_(ctx, sagar, 'submit_frp_requirement', { p_values: nilesh() });
 
   assert.match(requirement.number, /^REQ\/\d{2}-\d{2}\/0001$/);
-  assert.equal(requirement.status, 'submitted');
+  assert.equal(requirement.status, 'approved');
   assert.equal(requirement.quote_id, quote.id);
   assert.match(quote.reference, /^FRP\/SK\/\d{2}\/[A-Z][a-z]{2}\/01$/);
   assert.equal(quote.name, 'Mr Nilesh Shukla · Mahabaleshwar · 30 × 12 ft');
-  assert.equal(quote.status, 'draft');
+  assert.equal(quote.status, 'approved');
+  assert.equal(quote.approved_by, sagar);
 
   const p = quote.proposal;
   assert.deepEqual([p.pool.area_sqft, p.pool.surface_sqft, p.pool.water_depth_ft, p.pool.volume_l], [729.6, 360, 4, 41760]);
@@ -155,7 +156,7 @@ test('field staff see only their own requirements and nothing else in CAC', asyn
 
   const state = await as_(ctx, sagar, 'workspace_state');
   assert.deepEqual(state.records.frp_requirement.map(r => r.id), [mine.requirement.id]);
-  assert.deepEqual(state.records.frp_quote, []);   // nothing until it is approved
+  assert.deepEqual(state.records.frp_quote.map(q => q.id), [mine.quote.id]);   // ready at once
   assert.deepEqual([state.records.drawing, state.records.drawing_revision], [[], []]);
   assert.deepEqual(state.users.map(u => u.user_id), [sagar]);
   assert.ok(state.frp.prices.length > 0 && state.frp.prices.every(p => !('rate' in p) && !('note' in p)));
@@ -185,56 +186,35 @@ test('field staff see only their own requirements and nothing else in CAC', asyn
   // After approval the proposal (without the internal price build-up) appears for them.
   await confirmPrices(ctx);
   const fresh = await ctx.rpc('commercial', 'rerun_frp_agent', { p_requirement: mine.requirement.id });
-  await ctx.rpc('commercial', 'review_frp_quote', { p_quote: fresh.id, p_decision: 'approved' });
+  // A quotation made by the agent is already approved: rerunning it gives a new approved version.
   const after = await as_(ctx, sagar, 'workspace_state');
   assert.deepEqual(after.records.frp_quote.map(q => q.id), [fresh.id]);
   assert.ok(!('lines' in after.records.frp_quote[0]) && after.records.frp_quote[0].total === 874600);
   assert.equal(after.records.frp_requirement[0].status, 'approved');
 });
 
-test('approval needs a confirmed price list; a price change means the agent reprices first', async t => {
+test('every quotation is approved when it is made; a price change makes a new approved version', async t => {
   const ctx = await setup(t);
-  await ctx.db.query(`update cac.frp_config set prices_confirmed_at = null`);   // the migration confirms the list; start unconfirmed here
-  const { requirement, quote } = await ctx.rpc('sales', 'submit_frp_requirement', { p_values: nilesh() });
-  await assert.rejects(ctx.rpc('sales', 'review_frp_quote', { p_quote: quote.id, p_decision: 'approved' }), /role/);
-  await assert.rejects(ctx.rpc('commercial', 'review_frp_quote', { p_quote: quote.id, p_decision: 'approved' }), /Confirm the FRP price list/);
-  await confirmPrices(ctx);
-  // A quotation prepared before a price change is approved as it was priced: no re-run needed.
-  const beforeChange = await ctx.rpc('commercial', 'review_frp_quote', { p_quote: quote.id, p_decision: 'approved' });
-  assert.equal(beforeChange.total, 874600);
-  await ctx.db.query(`update cac.frp_quote set status = 'draft', approved_by = null, approved_at = null, remark = null where id = $1`, [quote.id]);
+  const sagar = await fieldStaff(ctx, 'Sagar Kale', 'sagar@cac.test');
+  const { requirement, quote } = await as_(ctx, sagar, 'submit_frp_requirement', { p_values: nilesh() });
+  assert.equal(quote.status, 'approved');
+  assert.equal(quote.quote_date, await today(ctx));
+  assert.equal(days(quote.quote_date, quote.valid_till), 15);
+  // There is no approval step left to wait for.
+  await assert.rejects(ctx.rpc('commercial', 'review_frp_quote', { p_quote: quote.id, p_decision: 'approved' }), /waiting for approval/);
 
+  // A price change makes a new quotation, also approved at once; the old one is superseded.
   const v2 = await ctx.rpc('commercial', 'rerun_frp_agent', { p_requirement: requirement.id });
   assert.equal(v2.version, 2);
+  assert.equal(v2.status, 'approved');
   assert.equal(v2.reference, `${quote.reference}-R1`);
   assert.equal((await ctx.one(`select status from cac.frp_quote where id = $1`, [quote.id])).status, 'superseded');
-  await assert.rejects(ctx.rpc('commercial', 'review_frp_quote', { p_quote: quote.id, p_decision: 'approved' }), /waiting for approval/);
-  await assert.rejects(ctx.rpc('commercial', 'review_frp_quote', { p_quote: v2.id, p_decision: 'maybe' }), /approve or send back/);
 
-  const approved = await ctx.rpc('commercial', 'review_frp_quote', { p_quote: v2.id, p_decision: 'approved' });
-  assert.equal(approved.status, 'approved');
-  assert.equal(approved.quote_date, await today(ctx));
-  assert.equal(days(approved.quote_date, approved.valid_till), 15);
-  assert.equal((await ctx.one(`select status from cac.frp_requirement where id = $1`, [requirement.id])).status, 'approved');
-  await assert.rejects(ctx.rpc('commercial', 'set_frp_special_price', { p_quote: v2.id, p_price: 1, p_reason: 'late' }), /waiting for approval/);
-
-  // Editing an approved requirement prepares a new draft; the approved one is superseded.
-  // A wider pool: 13 ft instead of 12 ft adds 38.8 sq ft of fiberglass at ₹1,000 per sq ft.
-  const edited = await ctx.rpc('sales', 'submit_frp_requirement', { p_values: withDetails({ width_ft: 13 }), p_id: requirement.id });
-  assert.equal(edited.quote.reference, `${quote.reference}-R2`);
-  assert.equal(edited.requirement.status, 'submitted');
-  assert.equal((await ctx.one(`select status from cac.frp_quote where id = $1`, [v2.id])).status, 'superseded');
-  assert.equal(edited.quote.total - v2.total, 38800);
-
-  // A missing package rate blocks approval.
+  // A missing package rate stops the quotation.
   await ctx.db.query(`update cac.frp_price set rate = null where code = 'filtration_basic'`);
-  const missing = await ctx.rpc('commercial', 'rerun_frp_agent', { p_requirement: requirement.id });
-  assert.ok(missing.issues.some(i => i.level === 'block'));
-  await ctx.db.query(`update cac.frp_config set prices_confirmed_at = now() - interval '1 day'`);
-  await assert.rejects(ctx.rpc('commercial', 'review_frp_quote', { p_quote: missing.id, p_decision: 'approved' }), /no rate for FRP 2026 filtration package/);
+  await assert.rejects(ctx.rpc('commercial', 'rerun_frp_agent', { p_requirement: requirement.id }), /no rate for FRP 2026 filtration package/);
 });
-
-test('special price, sending back and resubmitting', async t => {
+test('special price, and resubmitting a requirement', async t => {
   const ctx = await setup(t);
   const sagar = await fieldStaff(ctx, 'Sagar Kale', 'sagar@cac.test');
   const { requirement, quote } = await as_(ctx, sagar, 'submit_frp_requirement', { p_values: nilesh() });
@@ -248,18 +228,12 @@ test('special price, sending back and resubmitting', async t => {
   const back = await ctx.rpc('commercial', 'set_frp_special_price', { p_quote: quote.id, p_price: null });
   assert.deepEqual([back.total, back.special_price], [874600, null]);
 
-  await assert.rejects(ctx.rpc('commercial', 'review_frp_quote', { p_quote: quote.id, p_decision: 'returned', p_note: '' }), /what needs to change/);
-  await ctx.rpc('commercial', 'review_frp_quote', { p_quote: quote.id, p_decision: 'returned', p_note: 'Customer wants 6 lights' });
-  const returned = (await as_(ctx, sagar, 'workspace_state')).records.frp_requirement[0];
-  assert.deepEqual([returned.status, returned.return_note], ['returned', 'Customer wants 6 lights']);
-  await assert.rejects(ctx.rpc('commercial', 'review_frp_quote', { p_quote: quote.id, p_decision: 'approved' }), /waiting for approval/);
-
   const again = await as_(ctx, sagar, 'submit_frp_requirement', { p_values: withDetails({ notes: 'Customer agreed to the changes' }), p_id: requirement.id });
-  assert.deepEqual([again.requirement.status, again.requirement.return_note, again.requirement.number], ['submitted', null, requirement.number]);
+  assert.deepEqual([again.requirement.status, again.requirement.return_note, again.requirement.number], ['approved', null, requirement.number]);
   assert.equal(again.quote.version, 2);
+  assert.equal(again.quote.status, 'approved');
   assert.equal((await ctx.one(`select status from cac.frp_quote where id = $1`, [quote.id])).status, 'superseded');
 });
-
 test('FRP price list and terms: commercial or admin only, validated, used by new proposals', async t => {
   const ctx = await setup(t);
   await assert.rejects(ctx.rpc('sales', 'save_frp_prices', { p_prices: [] }), /role/);
@@ -295,12 +269,11 @@ test('FRP price list and terms: commercial or admin only, validated, used by new
   assert.equal((await ctx.one(`select rate from cac.frp_price where code = 'water_descent_4ft'`)).rate, null);
 });
 
-test('the office edits prices, the agent regenerates, and the site user gets the update with a remark', async t => {
+test('the office edits prices: the agent regenerates as an approved quotation, and the site user sees it', async t => {
   const ctx = await setup(t);
   const sagar = await fieldStaff(ctx, 'Sagar Kale', 'sagar@cac.test');
   const { requirement, quote } = await as_(ctx, sagar, 'submit_frp_requirement', { p_values: { ...nilesh(), referred_by: '  Architect Mehta ' } });
   assert.equal(requirement.referred_by, 'Architect Mehta');
-  await confirmPrices(ctx);
   const repriced = await ctx.rpc('commercial', 'rerun_frp_agent', { p_requirement: requirement.id });
 
   // Admin or commercial only, valid rates only, and something must change.
@@ -311,35 +284,29 @@ test('the office edits prices, the agent regenerates, and the site user gets the
   await assert.rejects(ctx.rpc('admin', 'regenerate_frp_quote', { p_quote: repriced.id, p_rates: { filtration_basic: 145000 } }), /No price changed/);
   await assert.rejects(ctx.rpc('admin', 'regenerate_frp_quote', { p_quote: quote.id, p_rates: { filtration_basic: 140000 } }), /latest version/);
 
-  // Installation at ₹45,000 instead of ₹50,000, and a price for the heat pump.
+  // Filtration at ₹1,40,000 instead of ₹1,45,000, and a price for the heat pump.
   const edited = await ctx.rpc('admin', 'regenerate_frp_quote', { p_quote: repriced.id, p_rates: { filtration_basic: 140000, heat_pump: '185000' } });
-  assert.deepEqual([edited.version, edited.reference, edited.status], [3, `${quote.reference}-R2`, 'draft']);
+  assert.deepEqual([edited.version, edited.reference, edited.status], [3, `${quote.reference}-R2`, 'approved']);
   assert.equal(edited.total, 874600 - 5000);
-  const install = edited.lines.find(l => l.code === 'filtration_basic');
-  assert.deepEqual([install.rate, install.list_rate, install.edited], [140000, 145000, true]);
+  const filtration = edited.lines.find(l => l.code === 'filtration_basic');
+  assert.deepEqual([filtration.rate, filtration.list_rate, filtration.edited], [140000, 145000, true]);
   assert.ok(edited.lines.filter(l => l.code !== 'filtration_basic').every(l => !l.edited && l.rate === l.list_rate));
   const heat = edited.proposal.upgrades.find(u => u.code === 'heat_pump');
   assert.deepEqual([heat.price, heat.list_rate, heat.edited], [185000, null, true]);
   assert.equal((await ctx.one(`select status from cac.frp_quote where id = $1`, [repriced.id])).status, 'superseded');
   assert.deepEqual((await ctx.one(`select price_overrides from cac.frp_requirement where id = $1`, [requirement.id])).price_overrides, { filtration_basic: 140000, heat_pump: 185000 });
 
-  // The site user sees nothing until the office approves; approving sends it with the remark.
-  assert.deepEqual((await as_(ctx, sagar, 'workspace_state')).records.frp_quote, []);
-  await assert.rejects(ctx.rpc('admin', 'review_frp_quote', { p_quote: edited.id, p_decision: 'approved', p_note: 'x'.repeat(1001) }), /1,000/);
-  const sent = await ctx.rpc('admin', 'review_frp_quote', { p_quote: edited.id, p_decision: 'approved', p_note: ' Installation reduced as agreed. Heat pump priced. ' });
-  assert.deepEqual([sent.status, sent.remark], ['approved', 'Installation reduced as agreed. Heat pump priced.']);
+  // The site user sees the new quotation at once, with the office price, and no internal fields.
   const field = await as_(ctx, sagar, 'workspace_state');
-  assert.deepEqual(field.records.frp_quote.map(q => [q.id, q.remark, q.total]), [[edited.id, 'Installation reduced as agreed. Heat pump priced.', 869600]]);
+  assert.deepEqual(field.records.frp_quote.map(q => [q.id, q.total]), [[edited.id, 869600]]);
   assert.ok(!('price_overrides' in field.records.frp_requirement[0]) && !('lines' in field.records.frp_quote[0]));
   assert.deepEqual([field.records.frp_requirement[0].referred_by, field.records.frp_requirement[0].status], ['Architect Mehta', 'approved']);
 
-  // An approved quotation can be revised again; office prices carry into later versions.
+  // Revised again: office prices carry into later versions.
   const revised = await ctx.rpc('commercial', 'regenerate_frp_quote', { p_quote: edited.id, p_rates: { filtration_basic: '', shell: '950' } });
   assert.equal(revised.lines.find(l => l.code === 'filtration_basic').edited, false);
   assert.equal(revised.total, 838120);
   assert.equal(revised.proposal.upgrades.find(u => u.code === 'heat_pump').price, 185000);
-  assert.equal(revised.remark, null);
-  assert.deepEqual((await as_(ctx, sagar, 'workspace_state')).records.frp_quote, []);   // back with the office until approved
   const resubmitted = await as_(ctx, sagar, 'submit_frp_requirement', { p_values: withDetails({ notes: 'Site visit done' }, { ...nilesh(), referred_by: '' }), p_id: requirement.id });
   assert.equal(resubmitted.requirement.referred_by, null);
   assert.equal(resubmitted.quote.total, 838120);
@@ -347,8 +314,7 @@ test('the office edits prices, the agent regenerates, and the site user gets the
 
   await assert.rejects(ctx.rpc('sales', 'submit_frp_requirement', { p_values: { ...nilesh(), referred_by: 'x'.repeat(121) } }), /Referred by/);
 });
-
-test('discount: office only, with a reason, as a new version; direct quotations are approved at once', async t => {
+test('discount: office only, with a reason, as a new approved quotation; the site user never sees it', async t => {
   const ctx = await setup(t);
   const sagar = await fieldStaff(ctx, 'Sagar Kale', 'sagar@cac.test');
   const { quote } = await as_(ctx, sagar, 'submit_frp_requirement', { p_values: nilesh() });
@@ -359,9 +325,9 @@ test('discount: office only, with a reason, as a new version; direct quotations 
   await assert.rejects(ctx.rpc('commercial', 'set_frp_discount', { p_quote: quote.id, p_amount: -5, p_reason: 'Typo' }), /zero or more/);
   await assert.rejects(ctx.rpc('commercial', 'set_frp_discount', { p_quote: quote.id, p_amount: 2000000, p_reason: 'Too much' }), /more than the package price/);
 
-  // The discount comes off the package total and the payment stages; it is a new version waiting for approval.
+  // The discount comes off the package total and the payment stages, as a new approved version.
   const discounted = await ctx.rpc('commercial', 'set_frp_discount', { p_quote: quote.id, p_amount: 10000, p_reason: 'Repeat customer' });
-  assert.deepEqual([discounted.version, discounted.status, discounted.total, discounted.subtotal, discounted.proposal.discount], [2, 'draft', 864600, 874600, 10000]);
+  assert.deepEqual([discounted.version, discounted.status, discounted.total, discounted.subtotal, discounted.proposal.discount], [2, 'approved', 864600, 874600, 10000]);
   assert.deepEqual(discounted.payments.map(s => s.amount), [432300, 345840, 86460]);
   assert.equal(discounted.lines.find(l => l.code === 'shell').amount, 729600);
 
@@ -369,16 +335,16 @@ test('discount: office only, with a reason, as a new version; direct quotations 
   const field = await as_(ctx, sagar, 'workspace_state');
   assert.ok(field.records.frp_requirement.every(r => !('discount' in r) && !('discount_reason' in r)));
 
-  // Approve it, then take the discount off: back to the list total as a new draft.
-  const approved = await ctx.rpc('commercial', 'review_frp_quote', { p_quote: discounted.id, p_decision: 'approved' });
-  assert.equal(approved.status, 'approved');
-  const cleared = await ctx.rpc('commercial', 'set_frp_discount', { p_quote: approved.id, p_amount: 0, p_reason: '' });
-  assert.deepEqual([cleared.version, cleared.status, cleared.total, cleared.proposal.discount], [3, 'draft', 874600, 0]);
+  // Take the discount off: back to the list total.
+  const cleared = await ctx.rpc('commercial', 'set_frp_discount', { p_quote: discounted.id, p_amount: 0, p_reason: '' });
+  assert.deepEqual([cleared.version, cleared.status, cleared.total, cleared.proposal.discount], [3, 'approved', 874600, 0]);
 
-  // Direct quotation: admin or commercial only; approved at once, with no approval or send step.
-  await assert.rejects(as_(ctx, sagar, 'submit_frp_requirement', { p_values: { ...nilesh(), direct: true } }), /admin or commercial/);
-  await assert.rejects(ctx.rpc('sales', 'submit_frp_requirement', { p_values: { ...nilesh(), direct: true } }), /admin or commercial/);
-  const direct = await ctx.rpc('admin', 'submit_frp_requirement', { p_values: { ...nilesh(), customer_name: 'Mr Direct', direct: true } });
+  // Any role that enters a requirement gets a quotation at once, with no approval step.
+  const byField = await as_(ctx, sagar, 'submit_frp_requirement', { p_values: { ...nilesh(), customer_name: 'Mr Field' } });
+  assert.deepEqual([byField.quote.status, byField.requirement.status, byField.quote.approved_by], ['approved', 'approved', sagar]);
+  const bySales = await ctx.rpc('sales', 'submit_frp_requirement', { p_values: { ...nilesh(), customer_name: 'Mr Sales' } });
+  assert.equal(bySales.quote.status, 'approved');
+  const direct = await ctx.rpc('admin', 'submit_frp_requirement', { p_values: { ...nilesh(), customer_name: 'Mr Direct' } });
   assert.deepEqual([direct.quote.status, direct.requirement.status, direct.quote.total, direct.quote.approved_by], ['approved', 'approved', 874600, ctx.admin]);
   await assert.rejects(ctx.rpc('commercial', 'review_frp_quote', { p_quote: direct.quote.id, p_decision: 'approved' }), /waiting for approval/);
 

@@ -57,7 +57,6 @@ const NAV_LINKS: NavLink[] = [
       { name: 'Services Overview',    subtitle: 'Full project catalog',  path: '/services' },
       { name: 'Swimming pools',       subtitle: 'Turnkey projects',      path: '/services/turnkey-projects' },
       { name: 'Waterfall & fountain', subtitle: 'Water features',        path: '/services/waterfall-fountain' },
-      { name: 'Readymade FRP pools',      subtitle: 'Prefabricated',         path: '/readymade-swimming-pool' },
       { name: 'Pool tiles',           subtitle: 'Glass mosaic',          path: '/services/pool-tiles' },
       { name: 'Accessories',          subtitle: 'Engineering equipment', path: '/services/accessories' },
       { name: 'Renovation',           subtitle: 'Repairs & maintenance', path: '/services/renovation' },

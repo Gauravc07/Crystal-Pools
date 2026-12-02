@@ -3,11 +3,13 @@ import { usePageMeta } from '../hooks/usePageMeta';
 import { supabase } from '../lib/supabase';
 import { getAttribution } from '../lib/attribution';
 import { useSiteSettings } from '../lib/siteSettings';
-import { IMAGES } from '../config/images';
+import { usePageContent } from '../lib/pageContent';
+import { readymadeLandingPage } from '../content/pages/readymadeLanding';
 import { responsive } from '../lib/responsiveImage';
+import { IMAGES } from '../config/images';
 
-// Readymade FRP swimming pools page (/readymade-swimming-pool). Copy from the landing page brief
-// (Dec 2026). Confirm the warranty, pricing bands and technical claims before launch.
+// Readymade FRP swimming pools page (/readymade-swimming-pool). Its copy is edited in
+// Admin > Pages > Readymade FRP Pools. The lead form labels are fixed in code.
 
 type Track = (event: string, params: Record<string, string>) => void;
 const track: Track = (event, params) => {
@@ -19,55 +21,6 @@ const PROPERTY_TYPES = ['Villa / Bungalow', 'Farmhouse', 'Hotel / Resort', 'Arch
 const TIMELINES = ['Within 1 month', 'Within 3 months', 'Within 6 months', 'Currently exploring'];
 const BUDGETS = ['Below ₹5 lakh', '₹5–10 lakh', '₹10–20 lakh', '₹20 lakh+', 'Not finalised'];
 
-const PERSONAS = [
-  { title: 'Villa & Farmhouse Owners', text: 'Create a private luxury retreat without prolonged construction.', image: IMAGES.services.readymadeAdvantages[0] },
-  { title: 'Hotels & Resorts', text: 'Enhance guest experience with a pool ready in a short timeline.', image: IMAGES.services.readymadeAdvantages[1] },
-  { title: 'Architects & Developers', text: 'Integrate a pre-engineered pool with predictable timelines and technical support.', image: IMAGES.services.readymadeAdvantages[2] },
-];
-
-const BENEFITS = [
-  ['Faster installation', 'Approximately 5 days of installation once the site is ready and the shell is unloaded.'],
-  ['Factory manufactured', 'A one-piece FRP shell made in a factory, with no shuttering or curing on site.'],
-  ['Custom designs & finishes', 'Choose the size, depth, steps, benches, lighting and colour, including tile-print finishes.'],
-  ['Lower maintenance', 'A smooth, non-porous surface that can reduce cleaning and chemical needs.'],
-  ['Owner training', 'We train your staff on routine care and filter servicing.'],
-  ['After-sales service', 'An optional Annual Servicing Contract (ASC) for ongoing care.'],
-];
-
-const COMPARE = [
-  ['Construction', 'Factory-made one-piece shell', 'Constructed on site'],
-  ['On-site installation', 'Approx. 5 days*', 'Project-dependent'],
-  ['Shuttering / curing', 'Not required for the shell on site', 'Typically required'],
-  ['Surface', 'Smooth, non-porous FRP', 'Dependent on finish'],
-  ['Size', 'Up to 12 × 40 ft', 'Greater size flexibility'],
-  ['Customisation', 'Within the manufacturing range', 'Greater structural flexibility'],
-];
-
-const PROCESS = [
-  ['Consultation', 'Understand property type, location, space, requirements and budget.'],
-  ['Site feasibility', 'Review access, site, soil, water table and structural requirements.'],
-  ['Design & quote', 'Confirm dimensions, depth, finish, filtration and an itemised scope.'],
-  ['Manufacturing', '28 working days for the shell; site preparation runs in parallel.'],
-  ['Installation', 'Approx. 5 days after site readiness and unloading; filtration commissioning.'],
-  ['Handover & support', 'Owner-operator training, routine upkeep guidance and optional ASC.'],
-];
-
-const SCOPE_US = ['FRP shell manufacturing', 'Shell installation', 'Filtration supply and commissioning', 'Owner-operator training', 'Optional Annual Servicing Contract'];
-const SCOPE_CLIENT = ['Excavation and civil work', 'Transport to site', 'Unloading / lifting arrangements', 'Structural consultant where required', 'Other site work specified in the quote'];
-
-const FAQS = [
-  ['Will a pool fit my plot or terrace?', 'One-piece FRP shells are available up to 12 × 40 ft. For a terrace, your structural engineer must assess the loading; we supply the shell weight data.'],
-  ['Will it take too long or complicate construction?', 'The shell is manufactured in 28 working days while site work goes on. Installation takes approximately 5 days after unloading and site readiness. There is no on-site shell shuttering, curing or waterproofing work.'],
-  ['Can the design and finish suit my property?', 'Choose available sizes, depths, finishes and colours, including tile-print finishes. Surrounds and decking can be coordinated with your architect.'],
-  ['Who handles delivery, installation and filtration?', 'We manufacture and install the shell, and supply and commission the filtration. Transport and unloading are in your scope, and we give you the shell size and weight to plan them.'],
-  ['What about maintenance and running costs?', 'FRP has a smooth, non-porous surface that can reduce cleaning and chemical needs compared with tiled pools. Actual use depends on use, water quality and operation. Owner training covers routine care; an ASC is available.'],
-  ['How do I know the final cost before committing?', 'An itemised quotation sets out the scope and price. Excavation, civil work, transport and unloading are identified as your responsibilities from the start.'],
-  ['What is the largest size?', 'Up to 12 × 40 ft. For larger pools we recommend RCC.'],
-  ['Can a readymade pool go on a terrace?', 'Yes, once your structural engineer approves the load. We give them the weight data.'],
-];
-
-const AREAS = ['Pune', 'Kolhapur', 'Nashik', 'Sindhudurg', 'Goa', 'Karnataka', 'Udaipur'];
-
 type Form = { propertyType: string; location: string; timeline: string; budget: string; name: string; email: string; phone: string; requirements: string; consent: boolean };
 const EMPTY: Form = { propertyType: '', location: '', timeline: '', budget: '', name: '', email: '', phone: '', requirements: '', consent: false };
 
@@ -75,11 +28,8 @@ const GOLD_BTN = 'inline-flex items-center justify-center rounded-md bg-[#f9c80e
 const BLUE_BTN = 'inline-flex items-center justify-center rounded-md bg-[#0a5c86] px-7 py-4 font-bold tracking-wide text-white hover:bg-[#084b6e] transition';
 
 export default function ReadymadeLanding() {
-  usePageMeta(
-    'Readymade FRP Swimming Pools in Pune & India | Crystal Pools',
-    'Readymade FRP pools up to 12 x 40 ft, installed in about 5 days. 10+ year leakage warranty, filtration and installation included. 5000+ pools since 2000.',
-    IMAGES.services.readymadeHero,
-  );
+  const c = usePageContent(readymadeLandingPage);
+  usePageMeta(c.text('seo.title'), c.text('seo.description'), c.image('hero.image'));
   const settings = useSiteSettings();
   const whatsapp = `https://wa.me/${settings.whatsapp.replace(/\D/g, '')}`;
   const tel = `tel:${settings.phone.replace(/\s/g, '')}`;
@@ -163,43 +113,51 @@ export default function ReadymadeLanding() {
   }
 
   const inputCls = 'w-full rounded-md border border-slate-300 bg-white px-3 py-3 text-[#1a202c] focus:outline-none focus:ring-2 focus:ring-[#0a5c86]';
+  const stats = c.list('hero.stats');
+  const audience = c.list('audience.items');
+  const benefits = c.list('benefits.items');
+  const compare = c.list('compare.items');
+  const process = c.list('process.items');
+  const scopeUs = c.list('scope.us');
+  const scopeClient = c.list('scope.client');
+  const faqs = c.list('faq.items');
+  const heroImage = c.image('hero.image');
+  const designImages = [heroImage, ...IMAGES.services.readymadeAdvantages.slice(0, 3)];
 
   return (
     <div className="bg-[#fbfbfb] dark:bg-[#060F1A] w-full text-slate-800 dark:text-slate-200">
       {/* Hero */}
       <section className="relative w-full min-h-[80vh] overflow-hidden flex items-center bg-black">
         <div className="absolute inset-0">
-          <img src={IMAGES.services.readymadeHero} {...responsive(IMAGES.services.readymadeHero)} alt="A premium readymade FRP swimming pool" className="w-full h-full object-cover opacity-80" />
+          <img src={heroImage} {...responsive(heroImage)} alt={c.text('hero.alt')} className="w-full h-full object-cover opacity-80" />
           <div className="absolute inset-0 bg-linear-to-r from-black/85 via-black/50 to-transparent" />
         </div>
         <div className="relative z-10 px-6 sm:px-12 md:px-24 lg:px-32 max-w-3xl py-32">
-          <p className="font-serif italic text-[#f9c80e] text-lg md:text-xl mb-3">For Villa, Farmhouse & Hospitality Property Owners</p>
+          <p className="font-serif italic text-[#f9c80e] text-lg md:text-xl mb-3">{c.text('hero.eyebrow')}</p>
           <div className="w-12 h-0.5 bg-[#f9c80e] mb-6" />
           <h1 className="font-display text-5xl sm:text-6xl md:text-7xl font-light text-white leading-tight mb-6">
-            Your Dream Swimming Pool. <span className="text-[#f9c80e]">Without Months of On-Site Construction.</span>
+            {c.text('hero.title')} <span className="text-[#f9c80e]">{c.text('hero.highlight')}</span>
           </h1>
-          <p className="text-lg text-white/90 mb-10">Customised, factory-manufactured FRP swimming pools with approximately 5 days of on-site installation after site readiness and unloading.</p>
-          <button id="cta-hero" onClick={() => openForm('hero')} className={GOLD_BTN}>Get a Custom Pool Quote</button>
+          <p className="text-lg text-white/90 mb-10">{c.text('hero.subtitle')}</p>
+          <button id="cta-hero" onClick={() => openForm('hero')} className={GOLD_BTN}>{c.text('hero.cta')}</button>
           <ul className="mt-10 grid gap-3 text-sm sm:grid-cols-3">
-            <li className="rounded-md bg-white/10 px-4 py-3 text-white"><strong className="block text-xl">28 working days</strong> shell manufacturing</li>
-            <li className="rounded-md bg-white/10 px-4 py-3 text-white"><strong className="block text-xl">Approx. 5 days</strong> installation*</li>
-            <li className="rounded-md bg-white/10 px-4 py-3 text-white"><strong className="block text-xl">Up to 12 × 40 ft</strong> custom sizes</li>
+            {stats.map((s, i) => <li key={i} className="rounded-md bg-white/10 px-4 py-3 text-white"><strong className="block text-xl">{s.value}</strong> {s.label}</li>)}
           </ul>
-          <p className="mt-4 text-xs text-white/70">*After site readiness and unloading. Manufacturing, transport and civil works are separate stages.</p>
+          <p className="mt-4 text-xs text-white/70">{c.text('hero.note')}</p>
         </div>
       </section>
 
       {/* Audience */}
       <section className="mx-auto max-w-[1200px] px-6 py-24">
-        <h2 className="text-center font-display text-4xl text-[#0a5c86] dark:text-white">Designed for Your Project</h2>
+        <h2 className="text-center font-display text-4xl text-[#0a5c86] dark:text-white">{c.text('audience.heading')}</h2>
         <div className="mt-12 grid gap-8 md:grid-cols-3">
-          {PERSONAS.map(p => (
-            <div key={p.title} className="overflow-hidden rounded-lg bg-white dark:bg-[#0b1c2c] shadow-sm">
-              <img src={p.image} {...responsive(p.image)} alt={p.title} loading="lazy" className="h-52 w-full object-cover" />
+          {audience.map((p, i) => (
+            <div key={i} className="overflow-hidden rounded-lg bg-white dark:bg-[#0b1c2c] shadow-sm">
+              {p.image && <img src={p.image} {...responsive(p.image)} alt={p.title} loading="lazy" className="h-52 w-full object-cover" />}
               <div className="p-6">
                 <h3 className="font-display text-xl font-semibold text-[#0a5c86] dark:text-white">{p.title}</h3>
                 <p className="mt-2 text-slate-600 dark:text-slate-400">{p.text}</p>
-                <button onClick={() => openForm('persona')} className="mt-4 font-semibold text-[#0a5c86] dark:text-[#f9c80e] hover:underline">Find the Right Pool for Your Property →</button>
+                <button onClick={() => openForm('persona')} className="mt-4 font-semibold text-[#0a5c86] dark:text-[#f9c80e] hover:underline">{p.cta}</button>
               </div>
             </div>
           ))}
@@ -209,126 +167,126 @@ export default function ReadymadeLanding() {
       {/* Benefits */}
       <section className="bg-white dark:bg-[#0b1c2c] py-24">
         <div className="mx-auto max-w-[1200px] px-6">
-          <h2 className="text-center font-display text-4xl text-[#0a5c86] dark:text-white">Why building a swimming pool does not have to be complicated</h2>
+          <h2 className="text-center font-display text-4xl text-[#0a5c86] dark:text-white">{c.text('benefits.heading')}</h2>
           <div className="mt-12 grid gap-6 sm:grid-cols-2 lg:grid-cols-3">
-            {BENEFITS.map(([t, d]) => (
-              <div key={t} className="rounded-lg border border-slate-200 dark:border-slate-700 p-6">
-                <h3 className="font-display text-lg font-semibold text-[#0a5c86] dark:text-[#f9c80e]">{t}</h3>
-                <p className="mt-2 text-slate-600 dark:text-slate-400">{d}</p>
+            {benefits.map((b, i) => (
+              <div key={i} className="rounded-lg border border-slate-200 dark:border-slate-700 p-6">
+                <h3 className="font-display text-lg font-semibold text-[#0a5c86] dark:text-[#f9c80e]">{b.title}</h3>
+                <p className="mt-2 text-slate-600 dark:text-slate-400">{b.text}</p>
               </div>
             ))}
           </div>
-          <div className="mt-12 text-center"><button onClick={() => openForm('benefits')} className={BLUE_BTN}>Explore Your Pool Options</button></div>
+          <div className="mt-12 text-center"><button onClick={() => openForm('benefits')} className={BLUE_BTN}>{c.text('benefits.cta')}</button></div>
         </div>
       </section>
 
       {/* FRP vs RCC */}
       <section className="mx-auto max-w-[1200px] px-6 py-24">
-        <h2 className="text-center font-display text-4xl text-[#0a5c86] dark:text-white">Readymade FRP vs conventional RCC</h2>
+        <h2 className="text-center font-display text-4xl text-[#0a5c86] dark:text-white">{c.text('compare.heading')}</h2>
         <div className="mt-10 overflow-x-auto rounded-lg bg-white dark:bg-[#0b1c2c] shadow-sm">
           <table className="w-full min-w-[560px] text-left text-sm md:text-base">
             <thead className="bg-[#0a5c86] text-white">
               <tr><th className="px-4 py-3">Parameter</th><th className="px-4 py-3">Readymade FRP</th><th className="px-4 py-3">Conventional RCC</th></tr>
             </thead>
             <tbody>
-              {COMPARE.map((row, i) => (
-                <tr key={row[0]} className={i % 2 ? 'bg-slate-50 dark:bg-[#0f2436]' : ''}>
-                  <th className="px-4 py-3 font-semibold text-[#0a5c86] dark:text-white">{row[0]}</th>
-                  <td className="px-4 py-3">{row[1]}</td>
-                  <td className="px-4 py-3">{row[2]}</td>
+              {compare.map((row, i) => (
+                <tr key={i} className={i % 2 ? 'bg-slate-50 dark:bg-[#0f2436]' : ''}>
+                  <th className="px-4 py-3 font-semibold text-[#0a5c86] dark:text-white">{row.parameter}</th>
+                  <td className="px-4 py-3">{row.frp}</td>
+                  <td className="px-4 py-3">{row.rcc}</td>
                 </tr>
               ))}
             </tbody>
           </table>
         </div>
-        <p className="mt-4 text-sm text-slate-600 dark:text-slate-400">*After site readiness and unloading. Civil work, transport and manufacturing are additional stages. FRP is not suitable for every project: larger or technically unsuitable sites may need RCC.</p>
-        <div className="mt-10 text-center"><button onClick={() => openForm('comparison')} className={BLUE_BTN}>Find Out Which Pool Suits Your Property</button></div>
+        <p className="mt-4 text-sm text-slate-600 dark:text-slate-400">{c.text('compare.note')}</p>
+        <div className="mt-10 text-center"><button onClick={() => openForm('comparison')} className={BLUE_BTN}>{c.text('compare.cta')}</button></div>
       </section>
 
       {/* Designs */}
       <section className="bg-[#0a5c86] py-24 text-white">
         <div className="mx-auto max-w-[1200px] px-6">
-          <h2 className="text-center font-display text-4xl">Explore pool designs and finishes</h2>
-          <p className="mx-auto mt-4 max-w-2xl text-center text-white/85">Rectangular and full-size pools, depth profiles, built-in steps and benches, colours, tile-print finishes and lighting.</p>
+          <h2 className="text-center font-display text-4xl">{c.text('designs.heading')}</h2>
+          <p className="mx-auto mt-4 max-w-2xl text-center text-white/85">{c.text('designs.text')}</p>
           <div className="mt-12 grid grid-cols-2 gap-4 md:grid-cols-4">
-            {[IMAGES.services.readymadeHero, ...IMAGES.services.readymadeAdvantages].slice(0, 4).map((src, i) => (
-              <img key={src} src={src} {...responsive(src)} alt={`Readymade FRP pool design ${i + 1}`} loading="lazy" className="h-44 w-full rounded-md object-cover md:h-56" />
+            {designImages.map((src, i) => (
+              <img key={i} src={src} {...responsive(src)} alt={`${c.text('hero.title')} design ${i + 1}`} loading="lazy" className="h-44 w-full rounded-md object-cover md:h-56" />
             ))}
           </div>
-          <div className="mt-12 text-center"><button onClick={() => openForm('gallery')} className={GOLD_BTN}>Get a Quote for Your Preferred Design</button></div>
+          <div className="mt-12 text-center"><button onClick={() => openForm('gallery')} className={GOLD_BTN}>{c.text('designs.cta')}</button></div>
         </div>
       </section>
 
-      {/* Projects: shown once verified case studies are supplied */}
+      {/* Case studies: shown until verified case studies are added */}
       <section className="mx-auto max-w-[1200px] px-6 py-24 text-center">
-        <h2 className="font-display text-4xl text-[#0a5c86] dark:text-white">Featured case studies</h2>
-        <p className="mx-auto mt-4 max-w-2xl text-slate-600 dark:text-slate-400">Verified project case studies will appear here, with the property type, the site, the installation timeline and the completed photos.</p>
-        <div className="mt-8"><button onClick={() => openForm('case_studies')} className={BLUE_BTN}>Plan a Similar Pool</button></div>
+        <h2 className="font-display text-4xl text-[#0a5c86] dark:text-white">{c.text('projects.heading')}</h2>
+        <p className="mx-auto mt-4 max-w-2xl text-slate-600 dark:text-slate-400">{c.text('projects.text')}</p>
+        <div className="mt-8"><button onClick={() => openForm('case_studies')} className={BLUE_BTN}>{c.text('projects.cta')}</button></div>
       </section>
 
       {/* Process */}
       <section className="bg-white dark:bg-[#0b1c2c] py-24">
         <div className="mx-auto max-w-[1200px] px-6">
-          <h2 className="text-center font-display text-4xl text-[#0a5c86] dark:text-white">From enquiry to a finished pool</h2>
+          <h2 className="text-center font-display text-4xl text-[#0a5c86] dark:text-white">{c.text('process.heading')}</h2>
           <ol className="mt-12 grid gap-6 md:grid-cols-3">
-            {PROCESS.map(([t, d], i) => (
-              <li key={t} className="rounded-lg border border-slate-200 dark:border-slate-700 p-6">
+            {process.map((p, i) => (
+              <li key={i} className="rounded-lg border border-slate-200 dark:border-slate-700 p-6">
                 <span className="font-serif italic text-[#f9c80e] text-lg">{String(i + 1).padStart(2, '0')}</span>
-                <h3 className="mt-1 font-display text-lg font-semibold text-[#0a5c86] dark:text-white">{t}</h3>
-                <p className="mt-2 text-slate-600 dark:text-slate-400">{d}</p>
+                <h3 className="mt-1 font-display text-lg font-semibold text-[#0a5c86] dark:text-white">{p.title}</h3>
+                <p className="mt-2 text-slate-600 dark:text-slate-400">{p.text}</p>
               </li>
             ))}
           </ol>
-          <div className="mt-12 text-center"><button onClick={() => openForm('process')} className={BLUE_BTN}>Start Planning Your Pool</button></div>
+          <div className="mt-12 text-center"><button onClick={() => openForm('process')} className={BLUE_BTN}>{c.text('process.cta')}</button></div>
         </div>
       </section>
 
       {/* Scope */}
       <section className="mx-auto max-w-[1200px] px-6 py-24">
-        <h2 className="text-center font-display text-4xl text-[#0a5c86] dark:text-white">Scope of work: clearly defined</h2>
+        <h2 className="text-center font-display text-4xl text-[#0a5c86] dark:text-white">{c.text('scope.heading')}</h2>
         <div className="mt-12 grid gap-6 md:grid-cols-2">
           <div className="rounded-lg bg-white dark:bg-[#0b1c2c] p-6 shadow-sm">
             <h3 className="font-display text-lg font-semibold text-[#0a5c86] dark:text-[#f9c80e]">Crystal Pools' scope</h3>
-            <ul className="mt-4 space-y-2">{SCOPE_US.map(s => <li key={s}>✓ {s}</li>)}</ul>
+            <ul className="mt-4 space-y-2">{scopeUs.map((s, i) => <li key={i}>✓ {s.text}</li>)}</ul>
           </div>
           <div className="rounded-lg bg-white dark:bg-[#0b1c2c] p-6 shadow-sm">
             <h3 className="font-display text-lg font-semibold text-[#0a5c86] dark:text-white">Your scope</h3>
-            <ul className="mt-4 space-y-2">{SCOPE_CLIENT.map(s => <li key={s}>• {s}</li>)}</ul>
+            <ul className="mt-4 space-y-2">{scopeClient.map((s, i) => <li key={i}>• {s.text}</li>)}</ul>
           </div>
         </div>
-        <p className="mt-6 text-sm text-slate-600 dark:text-slate-400">We provide shell dimensions and weights for transport, unloading and structural planning, and confirm plumbing and electrical requirements early. Exact responsibilities are stated in the quotation.</p>
+        <p className="mt-6 text-sm text-slate-600 dark:text-slate-400">{c.text('scope.note')}</p>
       </section>
 
       {/* FAQs */}
       <section className="bg-white dark:bg-[#0b1c2c] py-24">
         <div className="mx-auto max-w-[900px] px-6">
-          <h2 className="text-center font-display text-4xl text-[#0a5c86] dark:text-white">Frequently asked questions</h2>
+          <h2 className="text-center font-display text-4xl text-[#0a5c86] dark:text-white">{c.text('faq.heading')}</h2>
           <div className="mt-10 divide-y divide-slate-200 dark:divide-slate-700 rounded-lg border border-slate-200 dark:border-slate-700">
-            {FAQS.map(([q, a]) => (
-              <details key={q} className="group p-5">
+            {faqs.map((f, i) => (
+              <details key={i} className="group p-5">
                 <summary className="flex cursor-pointer list-none items-center justify-between gap-4 font-semibold text-[#0a5c86] dark:text-white">
-                  {q}<span className="text-[#f9c80e] transition-transform group-open:rotate-45">+</span>
+                  {f.question}<span className="text-[#f9c80e] transition-transform group-open:rotate-45">+</span>
                 </summary>
-                <p className="mt-3 text-slate-600 dark:text-slate-400">{a}</p>
+                <p className="mt-3 text-slate-600 dark:text-slate-400">{f.answer}</p>
               </details>
             ))}
           </div>
-          <div className="mt-12 text-center"><button onClick={() => openForm('faq_scope')} className={BLUE_BTN}>Discuss Your Requirements</button></div>
+          <div className="mt-12 text-center"><button onClick={() => openForm('faq_scope')} className={BLUE_BTN}>{c.text('faq.cta')}</button></div>
         </div>
       </section>
 
       {/* Branches */}
       <section className="mx-auto max-w-[1200px] px-6 py-16 text-center">
-        <h2 className="font-display text-2xl text-[#0a5c86] dark:text-white">Our branches and service areas</h2>
-        <p className="mt-4 text-lg text-slate-700 dark:text-slate-300">{AREAS.join('  ·  ')}</p>
+        <h2 className="font-display text-2xl text-[#0a5c86] dark:text-white">{c.text('areas.heading')}</h2>
+        <p className="mt-4 text-lg text-slate-700 dark:text-slate-300">{c.text('areas.text')}</p>
       </section>
 
       {/* Final CTA */}
       <section className="bg-[#0a5c86] py-24 text-center text-white">
-        <h2 className="font-display text-4xl md:text-5xl">Ready to Plan Your Swimming Pool?</h2>
-        <p className="mx-auto mt-4 max-w-xl text-white/85">Tell us about your property, requirements and project timeline.</p>
+        <h2 className="font-display text-4xl md:text-5xl">{c.text('final.heading')}</h2>
+        <p className="mx-auto mt-4 max-w-xl text-white/85">{c.text('final.text')}</p>
         <div className="mt-8 flex flex-wrap justify-center gap-4">
-          <button id="cta-final" onClick={() => openForm('final')} className={GOLD_BTN}>Get Your Custom Pool Quote</button>
+          <button id="cta-final" onClick={() => openForm('final')} className={GOLD_BTN}>{c.text('final.cta')}</button>
           <a href={whatsapp} target="_blank" rel="noopener noreferrer" onClick={() => track('cta_click', { cta_id: 'final_whatsapp', page_path: window.location.pathname })} className="rounded-md border border-white px-7 py-4 font-bold">WhatsApp us</a>
           <a href={tel} className="rounded-md border border-white px-7 py-4 font-bold">Call us</a>
         </div>

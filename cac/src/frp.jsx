@@ -103,7 +103,7 @@ function RequirementSheet({ ctx, requirement: x, close, edit, openQuote }) {
     <div className="fp-actions">
       {editable && <Button onClick={edit}><Pencil size={14}/>{x.status === 'returned' ? 'Change and resubmit' : 'Edit requirement'}</Button>}
       {latest ? <Button primary onClick={() => openQuote(latest)}>{field ? <><Printer size={14}/>Open quotation</> : <>Review quotation {latest.reference}</>}</Button>
-        : <span className="muted small-text">{field ? (x.status === 'returned' ? 'Change the requirement and submit it again.' : 'The quotation is prepared. You can open it here once the office approves it.') : 'No quotation yet.'}</span>}
+        : <span className="muted small-text">{field ? (x.status === 'returned' ? 'Change the requirement and submit it again.' : 'The quotation is ready. Open it to print or save as PDF.') : 'No quotation yet.'}</span>}
     </div>
     {!field && quotes.length > 1 && <><h3 className="section-heading">All versions</h3>{quotes.map(q => <button className="linked-record" key={q.id} onClick={() => openQuote(q)}><span><small>v{q.version} · {date(q.createdAt)}</small>{q.reference} · {inr(q.total)}</span><StatusBadge map={QUOTE_STATUS} status={q.status}/></button>)}</>}
   </Sheet>;
@@ -116,8 +116,8 @@ const toDetails = d => Object.fromEntries(Object.entries(d).map(([k, v]) => [k, 
 
 function RequirementForm({ ctx, requirement, close, onSaved }) {
   const { state, notify, refresh } = ctx, field = isField(state);
-  const [values, setValues] = useState(() => requirement ? { customerName: requirement.customerName, phone: requirement.phone, email: requirement.email || '', location: requirement.location, address: requirement.address || '', visitDate: requirement.visitDate || '', referredBy: requirement.referredBy || '', direct: !!requirement.directQuote }
-    : { customerName: '', phone: '', email: '', location: '', address: '', visitDate: todayIso(), referredBy: '', direct: false });
+  const [values, setValues] = useState(() => requirement ? { customerName: requirement.customerName, phone: requirement.phone, email: requirement.email || '', location: requirement.location, address: requirement.address || '', visitDate: requirement.visitDate || '', referredBy: requirement.referredBy || '' }
+    : { customerName: '', phone: '', email: '', location: '', address: '', visitDate: todayIso(), referredBy: '' });
   const [details, setDetails] = useState(() => requirement ? fromSaved(requirement.details) : blankDetails());
   const [preview, setPreview] = useState(null), [previewError, setPreviewError] = useState(''), [error, setError] = useState(''), [saving, setSaving] = useState(false);
   const set = (k, v) => setValues(old => ({ ...old, [k]: v })), setD = (k, v) => setDetails(old => ({ ...old, [k]: v }));
@@ -137,7 +137,7 @@ function RequirementForm({ ctx, requirement, close, onSaved }) {
     try {
       const result = await rpc('submit_frp_requirement', { p_values: toSnake({ type: 'frp_pool', ...values, details: toDetails(details) }), p_id: requirement?.id || null });
       await refresh();
-      notify(`Requirement ${result.requirement.number} saved. The FRP quotation agent prepared ${result.quote.reference}${field ? '' : ` at ${inr(result.quote.total)} + GST`} for approval.`);
+      notify(`Requirement ${result.requirement.number} saved. Quotation ${result.quote.reference} is ready: open it to print or save as PDF.`);
       onSaved(result.requirement.id);
     } catch (err) { setError(err.message); } finally { setSaving(false); }
   }
@@ -166,9 +166,6 @@ function RequirementForm({ ctx, requirement, close, onSaved }) {
         <div className="fp-swatch-cell"><Swatch colour={details.tileColour} size={46}/></div>
       </div>
       <h3 className="fp-form-title">Equipment <span>The FRP quotation agent sets the filtration, lights, skimmers, hose and fittings from the sales rules. Nothing to choose.</span></h3>
-      {canPrice(state) && <div className="form-grid">
-        <label className="fp-check wide"><input type="checkbox" checked={values.direct} onChange={ev => set('direct', ev.target.checked)}/>Direct quotation: approved at once, with no approval or send step</label>
-      </div>}
       <h3 className="fp-form-title">Optional upgrades the customer asked about</h3>
       <div className="fp-check-grid">{upgrades.map(u => <label key={u.code} className="fp-check"><input type="checkbox" checked={details.upgrades.includes(u.code)}
         onChange={ev => setD('upgrades', ev.target.checked ? [...details.upgrades, u.code] : details.upgrades.filter(c => c !== u.code))}/>{u.name}</label>)}</div>
@@ -301,7 +298,7 @@ function FrpQuoteSheet({ ctx, quote: x, close, open, show }) {
   const estimate = Math.round(sum / p.terms.roundTo) * p.terms.roundTo;
   const hasOffice = rows.some(r => r.start !== rateText(r.list));
   const regenerate = () => go(() => rpc('regenerate_frp_quote', { p_quote: x.id, p_rates: Object.fromEntries(dirty.map(r => [r.code, valueOf(r)])) }),
-    next => `The agent regenerated the quotation as ${next.reference} at ${inr(next.total)} + GST.${direct ? '' : ` Check it, then send it to ${siteName}.`}`,
+    next => `The agent regenerated the quotation as ${next.reference} at ${inr(next.total)} + GST. It is ready to open and print.`,
     next => { regenerated.current = true; show ? show(next.id) : close(); });
   const approve = () => go(() => rpc('review_frp_quote', { p_quote: x.id, p_decision: 'approved', p_note: direct ? '' : remark }),
     direct ? `${x.reference} approved and dated today.` : `${x.reference} approved and sent to ${siteName}.`);

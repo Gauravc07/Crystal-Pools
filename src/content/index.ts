@@ -6,11 +6,12 @@ import { aboutPage } from './pages/about';
 import { poolTypesPage, servicesPage } from './pages/hubs';
 import {
   privatePools, commercialPools, recreationalPools, competitionPools,
-  vanishingEdgePools, overflowPools, skimmerPools, readymadePools,
+  vanishingEdgePools, overflowPools, skimmerPools,
 } from './pages/poolTypes';
 import { turnkeyPage, waterFeaturesPage, poolTilesPage, renovationPage } from './pages/services';
 import { accessoriesPage } from './pages/accessories';
 import { readymadeServicePage } from './pages/readymadeService';
+import { readymadeLandingPage } from './pages/readymadeLanding';
 import { consultancyPage } from './pages/consultancy';
 import { productsPage } from './pages/products';
 import { specialtyPage } from './pages/specialty';
@@ -21,7 +22,7 @@ import { footerContent } from './pages/footer';
 export const PAGES: PageSchema[] = [
   homePage, aboutPage, poolTypesPage, servicesPage, galleryPage, blogListPage, contactPage, footerContent,
   privatePools, commercialPools, recreationalPools, competitionPools,
-  vanishingEdgePools, overflowPools, skimmerPools, readymadePools,
+  vanishingEdgePools, overflowPools, skimmerPools, readymadeLandingPage,
   turnkeyPage, waterFeaturesPage, poolTilesPage, accessoriesPage, readymadeServicePage, renovationPage, consultancyPage,
   productsPage, specialtyPage,
 ];
