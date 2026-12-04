@@ -242,3 +242,16 @@ body.fp-open{overflow:hidden}
 .fp-changes{margin-top:14px;padding:12px 14px;border:1px solid #d5e3ef;border-radius:8px;background:#f2f7fb;font-size:11px;line-height:1.7;color:#3b5a73}
 .fp-changes ul{margin:6px 0;padding-left:18px}
 .fp-changes span{font-weight:600}
+
+/* Jacuzzi quotation document: its own colours (teal) */
+.fp-doc.jz{--navy:#0b3b3c;--blue:#13857a;--sky:#e6f5f2;--yellow:#f2b84b;--grey:#4f6b68}
+.fp-doc.jz .fp-hero{background:linear-gradient(180deg,#0b3b3c 0%,#0f5a57 45%,#13857a 85%,#1aa394 100%)}
+
+/* Styling (tiling) quotation: its own colours (plum) */
+.fp-doc.st{--navy:#3b1d5c;--blue:#7a3fa0;--sky:#f4eefa;--yellow:#f0c24b;--grey:#5f4f6e}
+.fp-doc.st .fp-hero{background:linear-gradient(180deg,#3b1d5c 0%,#56307f 45%,#7a3fa0 85%,#9150b8 100%)}
+.st-image{width:100%;max-height:250px;object-fit:cover;border-radius:12px;margin:14px 0}
+
+/* Waterproofing quotation: its own colours (green) */
+.fp-doc.wp{--navy:#0f3b24;--blue:#2f7d4f;--sky:#eef7f1;--yellow:#e0b84a;--grey:#48604f}
+.fp-doc.wp .fp-hero{background:linear-gradient(180deg,#0f3b24 0%,#185a37 45%,#2f7d4f 85%,#3f9a63 100%)}

@@ -31,7 +31,8 @@ test('jacuzzi system: the seat price, approved at once, paid 50 / 45 / 5 with GS
   const p = quote.proposal;
   assert.equal(p.product, 'jacuzzi');
   assert.equal(p.system.seats, 4);
-  assert.deepEqual(p.system.included, ['6 nozzles', 'toddler', 'air controller', 'jacuzzi pump', 'jacuzzi kit']);
+  assert.deepEqual(p.system.included, ['12 nozzles', 'toddler', 'air controller', 'jacuzzi pump', 'jacuzzi kit']);
+  assert.equal(p.system.nozzles, 12);
   assert.equal(p.system.warranty, '5 years on the tub, 1 year on the motor');
   assert.equal(p.terms.company.phone, '7507899555');
   assert.deepEqual(p.customer, { name: 'Mrs Asha Rao', location: 'Pune', phone: '98220 55555', email: null, address: null });
@@ -45,6 +46,8 @@ test('jacuzzi prices: 2 seats ₹50,000, rising ₹50,000 per two seats; other s
     const { quote } = await ctx.rpc('sales', 'submit_frp_requirement', { p_values: jacuzzi(Number(seats), { customer_name: `Client ${seats}` }) });
     assert.equal(quote.total, amount, `${seats} seats`);
     assert.equal(quote.proposal.system.seats, Number(seats));
+    assert.equal(quote.proposal.system.nozzles, 3 * Number(seats));
+    assert.equal(quote.proposal.system.included[0], `${3 * Number(seats)} nozzles`);
   }
   for (const bad of [3, 5, 12, 0]) {
     await assert.rejects(ctx.rpc('sales', 'submit_frp_requirement', { p_values: jacuzzi(bad) }), /2, 4, 6, 8 or 10 seats/);

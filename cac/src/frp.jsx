@@ -5,7 +5,7 @@
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { Bot, Check, CheckCircle2, ClipboardList, MessageSquare, Pencil, Plus, Printer, RefreshCw, Send, ShieldCheck, Undo2, X } from 'lucide-react';
-import { rpc, toSnake } from './api.js';
+import { rpc, toSnake, uploadStylingImage, stylingImageUrl, loadMinderItems } from './api.js';
 import { Badge, Button, DataTable, Sheet, cell, date, dateTime } from './ui.jsx';
 import logoUrl from './assets/frp/logo.png';
 import filterUrl from './assets/frp/filter.webp';
@@ -25,7 +25,136 @@ const list = items => items.length < 2 ? items.join('') : `${items.slice(0, -1).
 const upper = s => s.charAt(0).toUpperCase() + s.slice(1);
 const many = (n, one, more = `${one}s`) => n === 1 ? one : `${n} ${more}`;
 const sizeOf = pool => `${ft(pool.lengthFt)} × ${ft(pool.widthFt)} ft`;
-const systemLabel = p => p.product === 'jacuzzi' ? `Jacuzzi system · ${p.system.seats}-seater` : sizeOf(p.pool);
+const systemLabel = p => p.product === 'jacuzzi' ? `Jacuzzi system · ${p.system.seats}-seater`
+  : p.product === 'equipment' ? `Equipment · ${p.lines.length} item${p.lines.length === 1 ? '' : 's'}`
+  : p.product === 'consultancy' ? `Consultancy · ${p.consultancy.audienceName}`
+  : p.product === 'waterproofing' ? `Waterproofing · ${num(p.waterproofing.areaSqft)} sq ft`
+  : p.product === 'styling' ? `Tiling ${p.styling.workName.toLowerCase()} · ${p.styling.seriesName}` : sizeOf(p.pool);
+
+// Waterproofing: the area is length × breadth, charged with 5% extra. Surface prep, chemical coat and plaster are
+// always included; brick bat for the floor is optional.
+const WATERPROOF_EXTRA = 1.05;
+function waterproofSheetFields(d) {
+  const area = Number(d.lengthFt) * Number(d.breadthFt);
+  return [['Area', `${ft(d.lengthFt)} × ${ft(d.breadthFt)} ft = ${num(area)} sq ft, with 5% extra: ${num(Math.round(area * 105) / 100)} sq ft charged`],
+    ['Optional', d.brickBat ? 'Brick bat for the floor' : 'None']];
+}
+function waterproofQuoteFields(p) {
+  const w = p.waterproofing;
+  return [['Area', `${num(w.areaSqft)} sq ft · ${num(w.billableSqft)} sq ft charged (5% extra)`], ['Included', w.included.join(', ')]];
+}
+
+// ── Styling (tiling): series, colours, mixes and the area and price rules ──
+// Mixes are the Element Glass Mosaic catalogue blends (EL colour codes, percentages as printed).
+// Blend-2203 and Blend-2207 are left out: their printed percentages do not add up to 100%.
+const STYLING_SERIES = [['elantra', 'Elantra'], ['crystal', 'Crystal Mosaic'], ['porcelain', 'Porcelain'], ['mural', 'Mural']];
+const STYLING_COLOURS = ['EL-11', 'EL-12', 'EL-13', 'EL-14', 'EL-15', 'EL-21', 'EL-22', 'EL-23', 'EL-24', 'EL-25', 'EL-26', 'EL-27', 'EL-28',
+  'EL-31', 'EL-32', 'EL-33', 'EL-34', 'EL-41', 'EL-42', 'EL-43', 'EL-44', 'EL-45', 'EL-51', 'EL-52', 'EL-53', 'EL-54',
+  'EL-61', 'EL-62', 'EL-63', 'EL-71', 'EL-72', 'EL-73', 'Black', 'Jade Blue', 'Red', 'Yellow', 'Orange'];
+const BLENDS = [
+  ['Blend-1100', [['EL-11', 20], ['EL-13', 20], ['EL-14', 20], ['EL-15', 20], ['Black', 20]]],
+  ['Blend-1101', [['EL-13', 40], ['EL-14', 35], ['EL-15', 25]]],
+  ['Blend-1102', [['EL-13', 60], ['EL-15', 40]]],
+  ['Blend-1103', [['EL-11', 30], ['EL-13', 30], ['EL-14', 20], ['EL-15', 20]]],
+  ['Blend-1104', [['EL-11', 20], ['EL-13', 20], ['EL-14', 20], ['EL-15', 20], ['Black', 20]]],
+  ['Blend-1106', [['EL-13', 33], ['EL-14', 33], ['Black', 34]]],
+  ['Blend-2200', [['EL-11', 20], ['EL-24', 20], ['EL-25', 40], ['EL-27', 20]]],
+  ['Blend-2201', [['EL-21', 40], ['EL-23', 40], ['EL-24', 20]]],
+  ['Blend-2202', [['EL-23', 20], ['EL-25', 60], ['EL-27', 20]]],
+  ['Blend-2204', [['EL-21', 20], ['EL-23', 20], ['EL-25', 60]]],
+  ['Blend-2205', [['EL-21', 25], ['EL-23', 25], ['EL-26', 25], ['EL-27', 25]]],
+  ['Blend-2206', [['EL-21', 50], ['EL-25', 25], ['EL-26', 25]]],
+  ['Blend-3300', [['EL-31', 33], ['EL-32', 34], ['EL-34', 33]]],
+  ['Blend-3301', [['EL-31', 50], ['EL-32', 30], ['EL-34', 20]]],
+  ['Blend-3302', [['EL-31', 50], ['EL-34', 50]]],
+  ['Blend-3303', [['EL-31', 25], ['EL-32', 25], ['EL-34', 50]]],
+  ['Blend-3304', [['EL-31', 60], ['EL-34', 40]]],
+  ['Blend-3305', [['EL-31', 34], ['EL-32', 33], ['EL-33', 33]]],
+  ['Blend-3306', [['EL-32', 20], ['EL-33', 50], ['EL-34', 20], ['Yellow', 5], ['Red', 5]]],
+  ['Blend-4400', [['EL-41', 33], ['EL-42', 34], ['EL-43', 33]]],
+  ['Blend-4401', [['EL-41', 33], ['EL-43', 34], ['EL-44', 33]]],
+  ['Blend-4402', [['EL-11', 20], ['EL-41', 20], ['EL-43', 20], ['EL-44', 20], ['EL-45', 20]]],
+  ['Blend-4403', [['EL-41', 60], ['EL-44', 40]]],
+  ['Blend-4404', [['EL-41', 30], ['EL-42', 30], ['EL-43', 15], ['EL-44', 15], ['EL-45', 10]]],
+  ['Blend-4405', [['EL-41', 70], ['EL-45', 30]]],
+  ['Blend-4406', [['EL-41', 35], ['EL-43', 15], ['EL-44', 25], ['EL-45', 25]]],
+  ['Blend-4407', [['EL-41', 34], ['EL-42', 33], ['EL-43', 33]]],
+  ['Blend-4407 (2)', [['EL-41', 20], ['EL-42', 20], ['EL-44', 50], ['Black', 10]]],
+  ['Blend-5500', [['EL-51', 33], ['EL-52', 34], ['EL-54', 33]]],
+  ['Blend-5501', [['EL-11', 40], ['EL-52', 20], ['EL-53', 20], ['EL-54', 20]]],
+  ['Blend-5502', [['EL-52', 60], ['EL-53', 40]]],
+  ['Blend-5503', [['EL-51', 30], ['EL-52', 30], ['EL-53', 30], ['EL-54', 10]]],
+  ['Blend-5504', [['EL-52', 50], ['EL-53', 30], ['EL-54', 20]]],
+  ['Blend-5505', [['EL-11', 30], ['EL-51', 30], ['EL-52', 15], ['EL-53', 15], ['EL-54', 10]]],
+  ['Blend-5506', [['EL-51', 50], ['EL-52', 20], ['EL-53', 25], ['Red', 5]]],
+  ['Blend-5507', [['EL-51', 40], ['EL-53', 40], ['EL-54', 20]]],
+  ['Blend-5508', [['EL-51', 60], ['EL-52', 25], ['EL-53', 15]]],
+  ['Blend-6600', [['EL-11', 20], ['EL-51', 40], ['EL-61', 40]]],
+  ['Blend-6601', [['EL-11', 25], ['EL-61', 25], ['EL-62', 25], ['EL-63', 25]]],
+  ['Blend-6602', [['EL-61', 85], ['EL-63', 15]]],
+  ['Blend-6603', [['EL-61', 33], ['EL-62', 34], ['EL-63', 33]]],
+];
+const seriesLabel = v => (STYLING_SERIES.find(([k]) => k === v) || [null, v])[1];
+function stylingBlank() {
+  return { work: 'supply', lengthFt: '', breadthFt: '', heightFt: '', series: 'elantra', finish: 'random', colour: 'EL-34', mixCode: '', parts: [{ colour: 'EL-31', percent: '' }], imagePath: '', imageFile: null };
+}
+function stylingFromSaved(d) {
+  const b = stylingBlank();
+  return { ...b, work: d.work || 'supply', lengthFt: str(d.lengthFt), breadthFt: str(d.breadthFt), heightFt: str(d.heightFt),
+    series: d.series || 'elantra', finish: d.finish || 'random', colour: d.colour || 'EL-34', mixCode: d.mix?.code || '',
+    parts: d.mix?.code === 'custom' ? d.mix.composition.map(c => ({ colour: c.colour, percent: str(c.percent) })) : b.parts, imagePath: d.imagePath || '' };
+}
+function mixComposition(st) {
+  if (st.mixCode === 'custom') return st.parts.map(p => ({ colour: p.colour, percent: Number(p.percent) }));
+  const found = BLENDS.find(([code]) => code === st.mixCode);
+  return found ? found[1].map(([colour, percent]) => ({ colour, percent })) : [];
+}
+// Tiling supply: length × breadth. Tiling application: floor plus walls, 2 × (length + breadth) × height.
+// The charged area for application adds 10% extra.
+function stylingArea(d) {
+  const L = Number(d.lengthFt) || 0, B = Number(d.breadthFt) || 0, H = Number(d.heightFt) || 0, app = d.work === 'application';
+  const area = Math.round((app ? L * B + 2 * (L + B) * H : L * B) * 100) / 100;
+  return { area, billable: app ? Math.round(area * 110) / 100 : area, app };
+}
+function stylingReady(st) {
+  const L = Number(st.lengthFt), B = Number(st.breadthFt);
+  if (!(L > 0 && B > 0)) return false;
+  if (st.work === 'application' && !(Number(st.heightFt) > 0)) return false;
+  if (st.series === 'mural') return !!(st.imageFile || st.imagePath);
+  if (st.finish === 'plain') return !!st.colour;
+  if (!st.mixCode) return false;
+  if (st.mixCode === 'custom') {
+    const total = st.parts.reduce((s, p) => s + (Number(p.percent) || 0), 0);
+    return st.parts.length > 0 && st.parts.every(p => p.colour && Number(p.percent) > 0) && Math.abs(total - 100) < 0.001;
+  }
+  return true;
+}
+function stylingDetails(st, imagePath) {
+  const base = { work: st.work, lengthFt: st.lengthFt, breadthFt: st.breadthFt, series: st.series };
+  if (st.work === 'application') base.heightFt = st.heightFt;
+  if (st.series === 'mural') return { ...base, imagePath };
+  if (st.finish === 'plain') return { ...base, finish: 'plain', colour: st.colour };
+  return { ...base, finish: 'random', mix: { code: st.mixCode, composition: mixComposition(st) } };
+}
+function stylingFinishText(d) {
+  if (d.series === 'mural') return 'Mural image';
+  if (d.finish === 'plain') return `Plain · ${d.colour}`;
+  const comp = (d.mix?.composition || []).map(c => `${c.colour} ${num(c.percent)}%`).join(', ');
+  return `Random mix ${d.mix?.code === 'custom' ? '(custom)' : d.mix?.code}${comp ? ` · ${comp}` : ''}`;
+}
+function stylingSheetFields(d) {
+  const a = stylingArea(d);
+  return [['Tiling', `${d.work === 'application' ? 'Tiling application' : 'Tiling supply'} · ${seriesLabel(d.series)}`],
+    ['Size', `${ft(d.lengthFt)} × ${ft(d.breadthFt)}${a.app ? ` × ${ft(d.heightFt)}` : ''} ft`],
+    ['Area', `${num(a.area)} sq ft${a.app ? ` · ${num(a.billable)} sq ft with 10% extra` : ''}`],
+    ['Finish', stylingFinishText(d)], d.imagePath && ['Image', 'Attached']].filter(Boolean);
+}
+function stylingQuoteFields(p) {
+  const s = p.styling;
+  return [['Tiling', `${s.workName} · ${s.seriesName}`],
+    ['Area', `${num(s.areaSqft)} sq ft${s.extraPercent ? ` · ${num(s.billableSqft)} sq ft with 10% extra` : ''}`],
+    ['Finish', stylingFinishText({ series: s.series, finish: s.finish, colour: s.colour, mix: s.mix })]];
+}
 
 export const isField = state => state.user.role === 'field';
 const canPrice = state => ['admin', 'commercial'].includes(state.user.role);
@@ -44,6 +173,118 @@ const TILES = {
 const TILE_COLOURS = Object.keys(TILES);
 // The five upgrades on the Mr Nilesh Shukla proposal are offered by default.
 const DEFAULT_UPGRADES = ['water_descent_4ft', 'heat_pump', 'lion', 'dolphin', 'jacuzzi'];
+
+// ── Equipment (Minder list × 2) and consultancy (custom price) ──
+// Equipment is priced at twice the Minder price. The price for consultancy is entered by the user.
+const equipSelling = m => m.minderPrice * 2;
+function equipSheetFields(d) {
+  return [['Items', (d.items || []).map(i => `${i.qty} × ${i.code}`).join(', ')]];
+}
+function consultSheetFields(d) {
+  return [['Format', d.audience === 'architect' ? 'Architects' : 'End user'], ['Project', d.project], ['Consultancy price', `${inr(d.price)} + GST`]];
+}
+function equipQuoteFields(p) {
+  return [['Items', p.lines.map(l => `${l.qty} × ${l.name}`).join(', ')]];
+}
+function consultQuoteFields(p) {
+  return [['Format', p.consultancy.audienceName], ['Project', p.consultancy.project]];
+}
+function SimpleSteps({ quote }) {
+  const p = quote.proposal;
+  return <ol className="fp-steps">
+    <li><strong>Read the requirement</strong><span>{p.requirementNumber} from {p.preparedBy?.name || 'staff'}.</span></li>
+    <li><strong>Priced it</strong><span>{p.product === 'equipment' ? 'Each item at twice its Minder price, multiplied by the quantity.' : 'The consultancy price entered for this quotation.'} Total {inr(quote.total)} + GST.</span></li>
+    <li><strong>Drafted the quotation</strong><span>{quote.reference}.</span></li>
+  </ol>;
+}
+
+// The equipment quotation: a short invoice-style page.
+function EquipmentDocument({ quote }) {
+  const p = quote.proposal, c = p.terms.company, draft = quote.status !== 'approved';
+  return <div className="fp-doc">
+    <section className="fp-page">
+      <header className="fp-head"><span className="fp-logo"><img src={logoUrl} alt="Crystal Pools"/></span><div><h2>Equipment quotation</h2><p>{quote.reference} · {day(quote.quoteDate)}</p></div><aside><b>EQUIPMENT</b><span>Prepared for {p.customer.name} · {p.customer.location}</span></aside></header>
+      <table className="st-table"><tbody>
+        <tr><th>Customer</th><td>{p.customer.name} · {p.customer.phone}</td></tr>
+        <tr><th>Site</th><td>{p.customer.location}{p.customer.address ? ` · ${p.customer.address}` : ''}</td></tr>
+        <tr><th>Valid till</th><td>{day(quote.validTill)}</td></tr>
+      </tbody></table>
+      <table className="st-table eq-items"><thead><tr><th>Item code</th><th>Description</th><th>Qty</th><th>Rate (₹)</th><th>Amount (₹)</th></tr></thead><tbody>
+        {quote.lines.map(l => <tr key={l.code}><td>{l.code}</td><td>{l.name}{l.unit && l.unit !== 'each' ? ` (${l.unit})` : ''}</td><td>{num(l.qty)}</td><td>{rupees(l.rate)}</td><td>{rupees(l.amount)}</td></tr>)}
+        <tr><th colSpan={4}>Total before GST</th><td><b>{inr(quote.total)}</b></td></tr>
+      </tbody></table>
+      {p.equipment?.notes && <p className="fp-hsub">Notes: {p.equipment.notes}</p>}
+      <div className="fp-terms"><small>TERMS</small><p>GST is extra at actual. Freight, packing and insurance are extra at actuals. Payment: 100% advance along with the order. Quoted prices are valid until {fullDay(quote.validTill)}.</p></div>
+      <footer className="fp-foot"><div><span>{c.name} · {c.address}</span><strong>Call {c.phone} · {c.email}</strong></div><span>Ref {quote.reference}</span></footer>
+      {draft && <div className="fp-draft">DRAFT · NOT YET APPROVED</div>}
+    </section>
+  </div>;
+}
+
+// The consultancy proposal, in the end user or the architect format from the Crystal Pools documents.
+function ConsultancyDocument({ quote }) {
+  const p = quote.proposal, t = p.terms, c = t.company, k = p.consultancy, arch = k.audience === 'architect', draft = quote.status !== 'approved';
+  const Foot = ({ n }) => <footer className="fp-foot"><div><span>{c.name} · {c.address}</span><strong>Call {c.phone} · {c.email}</strong></div><span>Ref {quote.reference} · Page {n} of 3</span></footer>;
+  const Head = ({ title, sub }) => <header className="fp-head"><span className="fp-logo"><img src={logoUrl} alt="Crystal Pools"/></span><div><h2>{title}</h2><p>{sub}</p></div><aside><b>CONSULTANCY PROPOSAL</b><span>Prepared for {p.customer.name} · {p.customer.location}</span></aside></header>;
+  const Draft = () => draft ? <div className="fp-draft">DRAFT · NOT YET APPROVED</div> : null;
+  const H = ({ children }) => <h3 className="fp-h">{children}</h3>;
+  return <div className="fp-doc">
+    <section className="fp-page fp-cover">
+      <div className="fp-hero"/>
+      <div className="fp-cover-top"><span className="fp-logo big"><img src={logoUrl} alt="Crystal Pools"/></span>
+        <div className="fp-brand"><strong>CRYSTAL SWIMMING POOLS</strong><span>(India) Pvt. Ltd · Committed to excellence</span></div></div>
+      <span className="fp-pill">CONSULTANCY PROPOSAL</span>
+      <h1 className="fp-title">{k.project}<br/><em>Design, materials and filtration consultancy</em></h1>
+      <div className="fp-card-info">
+        <div><small>PREPARED FOR</small><strong>{p.customer.name}</strong><span>{p.customer.location}</span></div>
+        <div><small>DATE</small><strong>{day(quote.quoteDate)}</strong></div>
+        <div><small>VALID TILL</small><strong>{day(quote.validTill)}</strong><span>{t.validityDays} days</span></div>
+        <div><small>REFERENCE</small><strong className="fp-ref">{quote.reference}</strong></div>
+      </div>
+      <div className="fp-package">
+        <div><small>CONSULTANCY FEE</small><strong>{inr(quote.total)}<em> + GST</em></strong><p>Consultancy fee for the complete scope, 100% advance.</p></div>
+        <aside><small>PAYMENT</small><div><b>100%</b><span>advance along with the confirmation</span></div></aside>
+      </div>
+      <Foot n={1}/><Draft/>
+    </section>
+
+    <section className="fp-page">
+      <Head title="Scope of consultancy" sub={k.project}/>
+      <H>A. Design package</H>
+      <ul className="fp-know-list">
+        <li><b>A1 Detailed architectural drawings:</b> pool plan with overall dimensions, levels and the layout of {arch ? 'the infinity edge, plunge pool area, steps and seating' : 'steps, entry points and the pool deck edge'}; sections; finish layout with coping, lane markings and waterline details; skimmers, inlets, outlets, drains and lights marked on the plan.</li>
+        <li><b>A2 {arch ? 'RCC shell design as per requirement' : 'Tentative RCC structure (not a structural design)'}:</b> {arch ? 'shell design for the pool and plunge pool, wall and floor thickness, concrete grade and cover, reinforcement layout and bar details, infinity wall, catch basin and balance tank details, joints, sleeves and blockouts.' : 'tentative RCC structure for the pool shell, indicative thickness, concrete grade and cover, indicative reinforcement for the structural consultant to verify, balance tank or overflow details, joints, sleeves and blockouts.'}</li>
+        <li><b>A3 Plumbing and electrical drawings:</b> circulation, overflow, drain and make up water lines; plant room layout and equipment schedule; electrical layout with connected load.</li>
+        <li><b>A4 SketchUp 3D presentation:</b> 3D model of the pool{arch ? ' and the plunge pool' : ''} and its surroundings for design review.</li>
+      </ul>
+      <H>B. Advisory modules</H>
+      <ul className="fp-know-list">
+        <li><b>B1 Material selection consultancy:</b> finish options such as tile, mosaic or stone; waterproofing system, adhesive, grout, joint sealant and coping materials; behaviour at the waterline and splash zones; a written materials schedule.</li>
+        <li><b>B2 Application methodology:</b> stage by stage method statement from base preparation to final finish; water filling and leak test protocol; inspection checklists with hold points; guidance on joints and movement control.</li>
+        <li><b>B3 Filtration and hydraulic design:</b> low maintenance circulation and filtration; hydraulic design for even circulation{arch ? ', including the infinity edge, catch basin and balance tank' : ' along the full length'}; pumps, filters and pipework with the plant room layout; secondary treatment options such as UV and ozone; operating and water balance parameters.</li>
+      </ul>
+      <H>C. Consultation and support, included in the fee</H>
+      <p className="fp-hsub">Up to 2 site visits · 2 joint meetings · online support until the designs are finalised.</p>
+      <H>Future ready design provisions</H>
+      <p className="fp-hsub">Designed now so these can be added later without breaking finished work: {arch ? 'temperature control, counter current swimming and hydrotherapy loungers.' : 'temperature control, lane and training fittings, and a pool cover.'} Supply and installation of future equipment is quoted separately.</p>
+      <Foot n={2}/><Draft/>
+    </section>
+
+    <section className="fp-page">
+      <Head title="Commercial offer" sub="Price, payment and validity"/>
+      <table className="st-table"><thead><tr><th>Sr</th><th>Item</th><th>Qty</th><th>Unit</th><th>Rate (₹)</th><th>Amount (₹)</th></tr></thead><tbody>
+        <tr><td>1</td><td>Consultancy for {k.project}: design package, advisory modules, future ready design provisions, consultation and support</td><td>1</td><td>Job</td><td>{rupees(k.price)}</td><td>{rupees(k.price)}</td></tr>
+        <tr><th colSpan={5}>Total amount</th><td><b>{inr(quote.total)}</b></td></tr>
+      </tbody></table>
+      <p className="fp-hsub">In words: {k.price ? `Rupees ${k.price}` : ''}. GST extra at actual.</p>
+      <div className="fp-terms"><small>PAYMENT SCHEDULE</small><p>100% advance along with the confirmation of the consultancy.</p></div>
+      <div className="fp-terms"><small>VALIDITY</small><p>This quotation is valid for {t.validityDays} days from the date of issue, until {fullDay(quote.validTill)}.</p></div>
+      <div className="fp-terms"><small>NOTES</small><p>{arch ? 'The structural design of the building is not in our scope. The RCC shell design is prepared for the pool and shared with your structural consultant for review.' : 'We are not a structural consultant. We provide a tentative RCC structure for the pool, not a structural design; the detailed structural design is given by a structural consultant appointed by you or recommended by us at extra charges.'} Up to 2 site visits are included; any additional visit is charged extra. Supply and installation of the pool, plant and future equipment are not part of this fee.</p></div>
+      <p className="fp-regards">Thanks and regards, for {c.name}</p>
+      <Foot n={3}/><Draft/>
+    </section>
+  </div>;
+}
 
 // ── Requirements page ──────────────────────────────────────────────────────
 export function RequirementsPage({ ctx, search }) {
@@ -69,7 +310,7 @@ export function RequirementsPage({ ctx, search }) {
       empty={reqs.length ? ['Nothing here.', 'Change the tab or the search.'] : ['No requirements yet.', field ? 'After a customer visit, tap New requirement and fill in the FRP pool details.' : 'Requirements from customer visits appear here with their quotation.']}
       render={x => {
         const quote = quotes.find(v => v.id === x.quoteId), d = x.details;
-        return [cell(<button type="button" className="record-link">{x.customerName}</button>, `${x.number} · ${x.location}`), x.type === 'jacuzzi_system' ? `Jacuzzi system · ${d.seats}-seater` : `FRP · ${ft(d.lengthFt)} × ${ft(d.widthFt)} × ${ft(d.depthFt)} ft`,
+        return [cell(<button type="button" className="record-link">{x.customerName}</button>, `${x.number} · ${x.location}`), x.type === 'equipment' ? `Equipment · ${(d.items || []).length} item${(d.items || []).length === 1 ? '' : 's'}` : x.type === 'consultancy' ? `Consultancy · ${d.audience === 'architect' ? 'architects' : 'end user'}` : x.type === 'waterproofing' ? `Waterproofing · ${ft(d.lengthFt)} × ${ft(d.breadthFt)} ft` : x.type === 'styling' ? `Tiling ${d.work === 'application' ? 'application' : 'supply'} · ${seriesLabel(d.series)}` : x.type === 'jacuzzi_system' ? `Jacuzzi system · ${d.seats}-seater` : `FRP ·${ft(d.lengthFt)} × ${ft(d.widthFt)} × ${ft(d.depthFt)} ft`,
           ...(field ? [] : [takenBy(x), x.referredBy || '—']),
           quote ? cell(quote.reference, `${inr(quote.total)}${quote.status === 'approved' && quote.remark ? ' · remark from the office' : ''}`) : <span className="muted">{x.status === 'returned' ? 'Change and resubmit' : 'Prepared, waiting for approval'}</span>,
           <StatusBadge map={REQ_STATUS} status={x.status}/>, x.visitDate ? day(x.visitDate) : '—'];
@@ -86,7 +327,7 @@ export function RequirementsPage({ ctx, search }) {
 function whatsappUrl(phone, name, quote) {
   const digits = String(phone || "").replace(/\D/g, "");
   const number = digits.length === 10 ? "91" + digits : digits;
-  const text = "Hello " + name + ", your Crystal Pools quotation " + quote.reference + " for your " + (quote.proposal?.product === "jacuzzi" ? "massage bath tub system" : "FRP swimming pool") + " is ready. "
+  const text = "Hello " + name + ", your Crystal Pools quotation " + quote.reference + " for your " + (quote.proposal?.product === "jacuzzi" ? "massage bath tub system" : quote.proposal?.product === "styling" ? "tiling work" : quote.proposal?.product === "waterproofing" ? "waterproofing work" : quote.proposal?.product === "equipment" ? "equipment order" : quote.proposal?.product === "consultancy" ? "consultancy proposal" : "FRP swimming pool") + " is ready. "
     + "Package price " + inr(quote.total) + " + GST, paid in three stages (50 / 40 / 10 %). Please reply if you would like to go ahead, or to change anything.";
   return "https://wa.me/" + number + "?text=" + encodeURIComponent(text);
 }
@@ -100,9 +341,9 @@ function RequirementSheet({ ctx, requirement: x, close, edit, openQuote }) {
   const editable = canRequire(state) && (!field || mine);
   const officePrices = latest && !field ? officeEdits(latest) : [];
   const fields = [['Phone', x.phone], ['Email', x.email], ['Site location', x.location], ['Site address', x.address], ['Visit date', x.visitDate && day(x.visitDate)],
-    ['Taken by', state.users.find(u => u.id === x.createdBy)?.name], ['Referred by', x.referredBy], ...(x.type === 'jacuzzi_system' ? [['System', `Jacuzzi system · ${d.seats}-seater`]] : [['Pool size', `${ft(d.lengthFt)} × ${ft(d.widthFt)} ft, ${ft(d.depthFt)} ft deep`]]),
-    ...(x.type === 'jacuzzi_system' ? [] : [['Tile print', `${d.tileColour}, ${d.tileSizeIn} × ${d.tileSizeIn} in`]]),
-    ...(x.type === 'jacuzzi_system' ? [] : [['Equipment', 'Set by the FRP quotation agent from the sales rules']]),
+    ['Taken by', state.users.find(u => u.id === x.createdBy)?.name], ['Referred by', x.referredBy], ...(x.type === 'jacuzzi_system' ? [['System', `Jacuzzi system · ${d.seats}-seater`]] : x.type === 'equipment' ? equipSheetFields(d) : x.type === 'consultancy' ? consultSheetFields(d) : x.type === 'waterproofing' ? waterproofSheetFields(d) : x.type === 'styling' ? stylingSheetFields(d) : [['Pool size', `${ft(d.lengthFt)} × ${ft(d.widthFt)} ft, ${ft(d.depthFt)} ft deep`]]),
+    ...(x.type === 'jacuzzi_system' || x.type === 'styling' || x.type === 'waterproofing' || x.type === 'equipment' || x.type === 'consultancy' ? [] : [['Tile print', `${d.tileColour}, ${d.tileSizeIn} × ${d.tileSizeIn} in`]]),
+    ...(x.type === 'jacuzzi_system' || x.type === 'styling' || x.type === 'waterproofing' || x.type === 'equipment' || x.type === 'consultancy' ? [] : [['Equipment', 'Set by the FRP quotation agent from the sales rules']]),
     ['Quotation', x.directQuote ? 'Direct: approved at once, with no approval step' : null],
     ['Optional upgrades', (d.upgrades || []).map(code => state.frp?.prices?.find(p => p.code === code)?.name || code).join(', ') || 'None'],
     ['Notes', d.notes], ['Office prices', officePrices.join(' · ')]].filter(([, v]) => v);
@@ -165,12 +406,51 @@ function RequirementForm({ ctx, requirement, close, onSaved }) {
   const jacuzzi = type === 'jacuzzi_system';
   const [seats, setSeats] = useState(requirement?.details?.seats ? String(requirement.details.seats) : '');
   const priceFor = n => (state.frp?.prices || []).find(p => p.code === `jacuzzi_${n}`)?.rate;
+  const [styled, setStyled] = useState(() => requirement?.type === 'styling' ? stylingFromSaved(requirement.details) : stylingBlank());
+  const styling = type === 'styling';
+  const setS = (k, v) => setStyled(old => ({ ...old, [k]: v }));
+  const waterproofing = type === 'waterproofing';
+  const equipment = type === 'equipment', consultancy = type === 'consultancy';
+  const [minder, setMinder] = useState([]);
+  useEffect(() => { loadMinderItems().then(setMinder).catch(() => {}); }, []);
+  const [equip, setEquip] = useState(() => requirement?.type === 'equipment'
+    ? { items: requirement.details.items.map(i => ({ code: i.code, qty: String(i.qty) })) } : { items: [{ code: '', qty: '1' }] });
+  const setEquipItem = (i, k, v) => setEquip(old => ({ ...old, items: old.items.map((x, n) => n === i ? { ...x, [k]: v } : x) }));
+  const [cons, setCons] = useState(() => requirement?.type === 'consultancy'
+    ? { audience: requirement.details.audience, project: requirement.details.project, price: String(requirement.details.price) }
+    : { audience: 'end_user', project: '', price: '' });
+  const setC = (k, v) => setCons(old => ({ ...old, [k]: v }));
+  const equipReady = equip.items.length > 0 && equip.items.every(i => i.code && Number(i.qty) >= 1 && Number(i.qty) <= 500);
+  const consultReady = cons.project.trim().length >= 3 && Number(cons.price) > 0;
+  const minderOf = code => minder.find(m => m.code === code);
+  const equipEstimate = equip.items.reduce((s, i) => s + (minderOf(i.code) ? equipSelling(minderOf(i.code)) * (Number(i.qty) || 0) : 0), 0);
+  const equipFields = <>
+    <h3 className="fp-form-title">Equipment from the Minder list</h3>
+    {equip.items.map((it, i) => <div className="form-grid fp-three" key={i}>
+      <label>Item<select value={it.code} onChange={ev => setEquipItem(i, 'code', ev.target.value)}><option value="">Choose an item</option>{minder.map(m => <option key={m.code} value={m.code}>{`${m.code} · ${m.description}${!field ? ` · ${inr(equipSelling(m))}` : ''}`}</option>)}</select></label>
+      <label>Quantity<input type="number" min="1" max="500" step="1" value={it.qty} onChange={ev => setEquipItem(i, 'qty', ev.target.value)}/></label>
+      <label className="fp-check">{equip.items.length > 1 && <Button type="button" onClick={() => setEquip(old => ({ ...old, items: old.items.filter((_, n) => n !== i) }))}>Remove</Button>}</label>
+    </div>)}
+    <div className="fp-actions"><Button type="button" onClick={() => setEquip(old => ({ ...old, items: [...old.items, { code: '', qty: '1' }] }))}><Plus size={14}/>Add an item</Button></div>
+  </>;
+  const consultFields = <>
+    <h3 className="fp-form-title">Consultancy</h3>
+    <div className="form-grid fp-three">
+      <label>Format<select value={cons.audience} onChange={ev => setC('audience', ev.target.value)}><option value="end_user">End user</option><option value="architect">Architects</option></select></label>
+      <label className="wide">Project (for example 50 m × 12 m swimming pool, Shirwal)<input maxLength={120} value={cons.project} onChange={ev => setC('project', ev.target.value)}/></label>
+      <label>Consultancy price (₹, before GST)<input required type="number" min="1" step="0.01" value={cons.price} onChange={ev => setC('price', ev.target.value)}/></label>
+    </div>
+  </>;
+  const [wp, setWp] = useState(() => requirement?.type === 'waterproofing'
+    ? { lengthFt: str(requirement.details.lengthFt), breadthFt: str(requirement.details.breadthFt), brickBat: !!requirement.details.brickBat }
+    : { lengthFt: '', breadthFt: '', brickBat: false });
+  const setWpField = (k, v) => setWp(old => ({ ...old, [k]: v }));
   const set = (k, v) => setValues(old => ({ ...old, [k]: v })), setD = (k, v) => setDetails(old => ({ ...old, [k]: v }));
   const upgrades = (state.frp?.prices || []).filter(p => p.grp === 'upgrade' && !['lion', 'dolphin', 'swan', 'sea_horse', 'robot_cleaner'].includes(p.code));
   const sized = details.lengthFt && details.widthFt && details.depthFt;
   // The live summary is the agent itself (preview_frp), run without saving.
   useEffect(() => {
-    if (jacuzzi || !sized) { setPreview(null); setPreviewError(''); return; }
+    if (jacuzzi || styling || waterproofing || equipment || consultancy || !sized) { setPreview(null); setPreviewError(''); return; }
     let live = true;
     const timer = setTimeout(() => rpc('preview_frp', { p_details: toSnake(buildDetails(details)) })
       .then(result => { if (live) { setPreview(result); setPreviewError(''); } })
@@ -180,12 +460,74 @@ function RequirementForm({ ctx, requirement, close, onSaved }) {
   async function submit(e) {
     e.preventDefault(); setSaving(true); setError('');
     try {
-      const result = await rpc('submit_frp_requirement', { p_values: toSnake({ type, ...values, details: jacuzzi ? { seats: Number(seats), notes: details.notes } : buildDetails(details) }), p_id: requirement?.id || null });
+      const imagePath = styling && styled.series === 'mural' && styled.imageFile ? await uploadStylingImage(styled.imageFile) : styled.imagePath;
+      const result = await rpc('submit_frp_requirement',{ p_values: toSnake({ type, ...values, details: jacuzzi ? { seats: Number(seats), notes: details.notes } : styling ? stylingDetails(styled, imagePath) : waterproofing ? { lengthFt: wp.lengthFt, breadthFt: wp.breadthFt, brickBat: wp.brickBat }
+  : equipment ? { items: equip.items.map(i => ({ code: i.code, qty: Number(i.qty) })), notes: details.notes }
+  : consultancy ? { audience: cons.audience, project: cons.project, price: Number(cons.price), notes: details.notes } : buildDetails(details) }), p_id: requirement?.id || null });
       await refresh();
       notify(`Requirement ${result.requirement.number} saved. Quotation ${result.quote.reference} is ready: open it to print or save as PDF.`);
       onSaved(result.requirement.id);
     } catch (err) { setError(err.message); } finally { setSaving(false); }
   }
+  // Styling (tiling) form blocks
+  const st = styled, sa = stylingArea(st);
+  const rateOf = code => (state.frp?.prices || []).find(p => p.code === code)?.rate;
+  const seriesRate = rateOf(`styling_${st.series}`), appRate = rateOf('styling_application');
+  const sumParts = st.parts.reduce((s, p) => s + (Number(p.percent) || 0), 0);
+  const setPart = (i, k, v) => setStyled(old => ({ ...old, parts: old.parts.map((p, n) => n === i ? { ...p, [k]: v } : p) }));
+  const stylingFields = <>
+    <h3 className="fp-form-title">Tiling</h3>
+    <div className="form-grid fp-three">
+      <label>Tiling work<select value={st.work} onChange={ev => setS('work', ev.target.value)}><option value="supply">Tiling supply</option><option value="application">Tiling application</option></select></label>
+      <label>Length (ft)<input required type="number" inputMode="decimal" min="1" step="0.1" value={st.lengthFt} onChange={ev => setS('lengthFt', ev.target.value)}/></label>
+      <label>Breadth (ft)<input required type="number" inputMode="decimal" min="1" step="0.1" value={st.breadthFt} onChange={ev => setS('breadthFt', ev.target.value)}/></label>
+      {st.work === 'application' && <label>Height (ft)<input required type="number" inputMode="decimal" min="1" step="0.1" value={st.heightFt} onChange={ev => setS('heightFt', ev.target.value)}/></label>}
+      <label>Tile series<select value={st.series} onChange={ev => setS('series', ev.target.value)}>{STYLING_SERIES.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+      {st.series !== 'mural' && <label>Finish<select value={st.finish} onChange={ev => setS('finish', ev.target.value)}><option value="random">Random mix</option><option value="plain">Plain</option></select></label>}
+    </div>
+    {st.series === 'mural' ? <div className="form-grid">
+      <label className="wide">Mural image (PNG, JPEG or WebP, up to 15 MB)<input type="file" accept="image/png,image/jpeg,image/webp" onChange={ev => setS('imageFile', ev.target.files?.[0] || null)}/></label>
+      <p className="muted small-text">{st.imageFile ? `Ready to upload: ${st.imageFile.name}` : st.imagePath ? 'The image on this requirement is kept unless you attach a new one.' : 'Attach the mural image to continue.'}</p></div>
+    : st.finish === 'plain' ? <div className="form-grid fp-three"><label>Plain colour<select value={st.colour} onChange={ev => setS('colour', ev.target.value)}>{STYLING_COLOURS.map(c => <option key={c}>{c}</option>)}</select></label></div>
+    : <>
+      <div className="form-grid fp-three"><label>Random mix<select value={st.mixCode} onChange={ev => setS('mixCode', ev.target.value)}><option value="">Choose a mix</option>{BLENDS.map(([code, comp]) => <option key={code} value={code}>{`${code} · ${comp.map(([c, pc]) => `${c} ${pc}%`).join(', ')}`}</option>)}<option value="custom">Custom mix</option></select></label></div>
+      {st.mixCode === 'custom' && <>
+        {st.parts.map((part, i) => <div className="form-grid fp-three" key={i}>
+          <label>Colour<select value={part.colour} onChange={ev => setPart(i, 'colour', ev.target.value)}>{STYLING_COLOURS.map(c => <option key={c}>{c}</option>)}</select></label>
+          <label>Share of the mix (%)<input type="number" min="0.01" max="100" step="0.01" value={part.percent} onChange={ev => setPart(i, 'percent', ev.target.value)}/></label>
+          <label className="fp-check">{st.parts.length > 1 && <Button type="button" onClick={() => setStyled(old => ({ ...old, parts: old.parts.filter((_, n) => n !== i) }))}>Remove</Button>}</label>
+        </div>)}
+        <div className="fp-actions"><Button type="button" onClick={() => setStyled(old => ({ ...old, parts: [...old.parts, { colour: 'EL-31', percent: '' }] }))}><Plus size={14}/>Add a colour</Button></div>
+        <p className={`fp-issue ${Math.abs(sumParts - 100) < 0.001 ? 'ok' : 'block'}`}>Mix total: {num(sumParts)}% {Math.abs(sumParts - 100) < 0.001 ? '(correct)' : '(must be exactly 100%)'}</p>
+      </>}
+    </>}
+  </>;
+  const stylingSummary = !sa.area ? <p className="muted">Enter the length and breadth{st.work === 'application' ? ' and the height' : ''} to see the area.</p>
+    : <div className="fp-preview-grid">
+        <div><small>Area</small><strong>{num(sa.area)} sq ft</strong></div>
+        {sa.app && <div><small>Charged area (10% extra)</small><strong>{num(sa.billable)} sq ft</strong></div>}
+        {!field && seriesRate != null && <div className="fp-preview-price"><small>From the styling price list</small><strong>{inr(Math.round(sa.billable * (Number(seriesRate) + (sa.app ? Number(appRate || 0) : 0)) / 10) * 10)} + GST, transport extra</strong></div>}
+      </div>;
+  const wpArea = Number(wp.lengthFt) * Number(wp.breadthFt), wpBill = Math.round(wpArea * 105) / 100;
+  const waterproofFields = <>
+    <h3 className="fp-form-title">Waterproofing</h3>
+    <div className="form-grid fp-three">
+      <label>Length (ft)<input required type="number" inputMode="decimal" min="1" step="0.1" value={wp.lengthFt} onChange={ev => setWpField('lengthFt', ev.target.value)}/></label>
+      <label>Breadth (ft)<input required type="number" inputMode="decimal" min="1" step="0.1" value={wp.breadthFt} onChange={ev => setWpField('breadthFt', ev.target.value)}/></label>
+      <label className="fp-check"><input type="checkbox" checked={wp.brickBat} onChange={ev => setWpField('brickBat', ev.target.checked)}/>Brick bat for the floor (optional)</label>
+    </div>
+    <p className="muted small-text">Included: surface preparation, chemical coat and plaster. The charged area is the area plus 5%.</p>
+  </>;
+  const waterproofSummary = !(wpArea > 0) ? <p className="muted">Enter the length and breadth to see the area.</p>
+    : <div className="fp-preview-grid">
+        <div><small>Area</small><strong>{num(wpArea)} sq ft</strong></div>
+        <div><small>Charged area (5% extra)</small><strong>{num(wpBill)} sq ft</strong></div>
+        {!field && (() => {
+          const codes = ['waterproof_prep', 'waterproof_chemical', 'waterproof_plaster', ...(wp.brickBat ? ['waterproof_brick_bat'] : [])];
+          const per = codes.reduce((s, c) => s + Number(rateOf(c) || 0), 0);
+          return <div className="fp-preview-price"><small>From the waterproofing price list</small><strong>{inr(Math.round(wpBill * per / 10) * 10)} + GST, transport extra</strong></div>;
+        })()}
+      </div>;
   const e = preview?.equipment;
   const kidsSum = Number(details.lengthFt || 0) + Number(details.kidsLengthFt || 0);
   const integratedTooLong = details.kidsEnabled && details.kidsType === 'integrated' && kidsSum > 40;
@@ -193,7 +535,7 @@ function RequirementForm({ ctx, requirement, close, onSaved }) {
   return <Sheet large title={requirement ? `Change ${requirement.number}` : 'New requirement'} eyebrow="AFTER A CUSTOMER VISIT" close={close}>
     <form onSubmit={submit} className="fp-form">
       <div className="form-grid">
-        <label className="wide">Category<select value={type} onChange={ev => setType(ev.target.value)} aria-label="Requirement type" disabled={!!requirement}><option value="frp_pool">FRP (fiberglass) pool</option><option value="jacuzzi_system">Jacuzzi system</option></select></label>
+        <label className="wide">Category<select value={type} onChange={ev => setType(ev.target.value)} aria-label="Requirement type" disabled={!!requirement}><option value="frp_pool">FRP (fiberglass) pool</option><option value="jacuzzi_system">Jacuzzi system</option><option value="styling">Styling (tiling)</option><option value="waterproofing">Waterproofing</option><option value="equipment">Equipment (Minder list × 2)</option><option value="consultancy">Consultancy</option></select></label>
       </div>
       <h3 className="fp-form-title">Customer</h3>
       <div className="form-grid">
@@ -206,7 +548,7 @@ function RequirementForm({ ctx, requirement, close, onSaved }) {
         <label className="wide">Site address (optional)<input maxLength={500} value={values.address} onChange={ev => set('address', ev.target.value)}/></label>
       </div>
 
-      {jacuzzi ? <>
+      {equipment ? equipFields : consultancy ? consultFields : styling ? stylingFields : waterproofing ? waterproofFields : jacuzzi ? <>
         <h3 className="fp-form-title">Jacuzzi system</h3>
         <div className="form-grid fp-three"><label>Number of seats<select required value={seats} onChange={ev => setSeats(ev.target.value)}><option value="">Choose</option>{[2, 4, 6, 8, 10].map(n => <option key={n} value={n}>{n} seats{priceFor(n) != null ? ` · ${inr(priceFor(n))}` : ''}</option>)}</select></label></div>
       </> : <>
@@ -260,8 +602,10 @@ function RequirementForm({ ctx, requirement, close, onSaved }) {
       </>}
       <label className="spaced">Notes for the office (optional)<textarea rows={3} maxLength={2000} value={details.notes} onChange={ev => setD('notes', ev.target.value)} placeholder="Site access, budget, timeline, anything else the customer said"/></label>
       <div className="fp-preview" aria-live="polite">
-        <div className="fp-preview-head"><Bot size={17}/><strong>What the FRP quotation agent will prepare</strong><span>Rules only · no AI credits</span></div>
-        {jacuzzi ? <p className="muted">{seats ? `The ${seats}-seater system is priced from the jacuzzi system price list: ${inr(priceFor(Number(seats)) ?? 0)} + GST.` : 'Choose the number of seats to see the price.'}</p>
+        <div className="fp-preview-head"><Bot size={17}/><strong>What the quotation agent will prepare</strong><span>Rules only · no AI credits</span></div>
+        {equipment ? (equip.items.some(i => i.code) ? <div className="fp-preview-grid"><div><small>Items</small><strong>{equip.items.filter(i => i.code).length}</strong></div>{!field && <div className="fp-preview-price"><small>Each item at twice its Minder price</small><strong>{inr(equipEstimate)} + GST</strong></div>}</div> : <p className="muted">Choose the items from the Minder list.</p>)
+          : consultancy ? (Number(cons.price) > 0 ? <div className="fp-preview-grid"><div className="fp-preview-price"><small>Consultancy price, {cons.audience === 'architect' ? 'architects' : 'end user'} format</small><strong>{inr(cons.price)} + GST</strong></div></div> : <p className="muted">Enter the consultancy price.</p>)
+          : styling ? stylingSummary : waterproofing ? waterproofSummary : jacuzzi ? <p className="muted">{seats ? `The ${seats}-seater system is priced from the jacuzzi system price list: ${inr(priceFor(Number(seats)) ?? 0)} + GST.` : 'Choose the number of seats to see the price.'}</p>
           : !sized ? <p className="muted">Enter the pool length, width and depth to see the sizes and equipment.</p>
           : previewError ? <p className="error-inline">{previewError}</p>
           : !preview ? <p className="muted">Calculating…</p>
@@ -274,7 +618,7 @@ function RequirementForm({ ctx, requirement, close, onSaved }) {
             </div>{(preview.issues || []).map((i, n) => <p key={n} className={`fp-issue ${i.level}`}>{i.text}</p>)}</>}
       </div>
       {error && <p className="error-inline" role="alert">{error}</p>}
-      <div className="form-footer"><Button type="button" onClick={close}>Cancel</Button><Button type="submit" primary disabled={saving || integratedTooLong || (jacuzzi && !seats)}>{saving ? 'Preparing quotation…' : requirement ? 'Save and prepare a new quotation' : 'Submit requirement'}</Button></div>
+      <div className="form-footer"><Button type="button" onClick={close}>Cancel</Button><Button type="submit" primary disabled={saving || integratedTooLong || (jacuzzi && !seats) || (styling && !stylingReady(styled)) || (waterproofing && !(Number(wp.lengthFt) > 0 && Number(wp.breadthFt) > 0)) || (equipment && !equipReady) || (consultancy && !consultReady)}>{saving ? 'Preparing quotation…' : requirement ? 'Save and prepare a new quotation' : 'Submit requirement'}</Button></div>
     </form>
   </Sheet>;
 }
@@ -404,13 +748,13 @@ function FrpQuoteSheet({ ctx, quote: x, close, open, show }) {
     direct ? `${x.reference} approved and dated today.` : `${x.reference} approved and sent to ${siteName}.`);
   const startSend = () => { setRemark(old => old || defaultRemark(prev, x)); setMode('send'); };
 
-  const fields = [['Customer', `${p.customer.name} · ${p.customer.phone}`], ['Site', [p.customer.location, p.customer.address].filter(Boolean).join(' · ')], ...(p.product === 'jacuzzi' ? [['System', `${p.system.name} · ${p.system.included.join(', ')}`]] : [['Pool', `${sizeOf(p.pool)} × ${ft(p.pool.depthFt)} ft · ${num(p.pool.areaSqft)} sq ft · ${num(p.pool.volumeL)} L`]]),
+  const fields = [['Customer', `${p.customer.name} · ${p.customer.phone}`], ['Site', [p.customer.location, p.customer.address].filter(Boolean).join(' · ')], ...(p.product === 'jacuzzi' ? [['System', `${p.system.name} · ${p.system.included.join(', ')}`]] : p.product === 'equipment' ? equipQuoteFields(p) : p.product === 'consultancy' ? consultQuoteFields(p) : p.product === 'waterproofing' ? waterproofQuoteFields(p) : p.product === 'styling' ? stylingQuoteFields(p) : [['Pool', `${sizeOf(p.pool)} × ${ft(p.pool.depthFt)} ft · ${num(p.pool.areaSqft)} sq ft · ${num(p.pool.volumeL)} L`]]),
     ['Package price', `${inr(x.total)} + GST${x.specialPrice != null ? ' (special price)' : ''}`], [x.status === 'approved' ? 'Valid till' : 'Prepared', x.status === 'approved' ? day(x.validTill) : dateTime(x.createdAt)],
     ['Requirement', `${p.requirementNumber} · taken by ${p.preparedBy?.name || '—'}`], req?.referredBy && ['Referred by', req.referredBy],
     x.approvedBy && [direct ? 'Approved' : 'Approved and sent', `${state.users.find(u => u.id === x.approvedBy)?.name || '—'} · ${dateTime(x.approvedAt)}`],
     x.remark && ['Remark sent', x.remark],
     p.discount > 0 && ['Discount', `${inr(p.discount)} off the package price`]].filter(Boolean);
-  return <Sheet large title={x.reference} eyebrow={`${p.product === 'jacuzzi' ? 'JACUZZI SYSTEM' : 'FRP PROPOSAL'} · V${x.version}`} close={close}>
+  return <Sheet large title={x.reference} eyebrow={`${p.product === 'jacuzzi' ? 'JACUZZI SYSTEM' : p.product === 'styling' ? 'TILING PROPOSAL' : p.product === 'waterproofing' ? 'WATERPROOFING PROPOSAL' : p.product === 'equipment' ? 'EQUIPMENT QUOTATION' : p.product === 'consultancy' ? 'CONSULTANCY PROPOSAL' : 'FRP PROPOSAL'} · V${x.version}`} close={close}>
     <div className="fp-sheet-status"><StatusBadge map={QUOTE_STATUS} status={x.status}/><span className="muted">{x.name}</span></div>
     <div className="record-details">{fields.map(([k, v]) => <div className={`detail-field ${k === 'Remark sent' ? 'wide' : ''}`} key={k}><label>{k}</label><p>{v}</p></div>)}</div>
     {(x.issues || []).map((i, n) => <p key={n} className={`fp-issue ${i.level}`}>{i.text}</p>)}
@@ -465,7 +809,7 @@ function FrpQuoteSheet({ ctx, quote: x, close, open, show }) {
       <Button primary disabled={working} onClick={() => go(() => rpc('review_frp_quote', { p_quote: x.id, p_decision: 'returned', p_note: note }), 'Sent back to the person who took the requirement.')}>Send back</Button></div>}
     {error && <p className="error-inline" role="alert">{error}</p>}
     <h3 className="section-heading">What the agent did</h3>
-    {p.product === 'jacuzzi' ? <JacuzziSteps quote={x}/> : <AgentSteps quote={x}/>}
+    {p.product === 'jacuzzi' ? <JacuzziSteps quote={x}/> : p.product === 'styling' ? <StylingSteps quote={x}/> : p.product === 'waterproofing' ? <WaterproofSteps quote={x}/> : p.product === 'equipment' || p.product === 'consultancy' ? <SimpleSteps quote={x}/> : <AgentSteps quote={x}/>}
     {x.lines && <><h3 className="section-heading">Price build-up (internal)</h3>
       <div className="fp-lines"><table><thead><tr><th>Item</th><th>Qty</th><th>Rate</th><th>Amount</th></tr></thead><tbody>
         {x.lines.map(l => <tr key={l.code}><td>{l.name}{l.edited && <small>Office price · list {l.listRate == null ? '—' : rupees(l.listRate)}</small>}</td><td>{num(l.qty)} {l.unit}</td><td>{l.rate == null ? '—' : rupees(l.rate)}</td><td>{rupees(l.amount)}</td></tr>)}
@@ -504,6 +848,8 @@ export function FrpPriceSettings({ ctx }) {
       : <p className="fp-issue warn">Not confirmed yet. The defaults come from your quotations to Mr Vishal Lakhani and Mr Nikhil Kulkarni, and some are estimates. Proposals can't be approved until you check them and save.</p>}
     <div className="fp-lines"><table><thead><tr><th>Included in the package</th><th>Unit</th><th>Rate (₹)</th></tr></thead><tbody>{(frp.prices || []).filter(p => p.grp === 'package').map(row)}</tbody></table></div>
     <div className="fp-lines"><table><thead><tr><th>Jacuzzi system by seats (before GST)</th><th>Unit</th><th>Rate (₹)</th></tr></thead><tbody>{(frp.prices || []).filter(p => p.grp === 'jacuzzi').map(row)}</tbody></table></div>
+    <div className="fp-lines"><table><thead><tr><th>Styling: tile series and tiling application (per sq ft, before GST)</th><th>Unit</th><th>Rate (₹)</th></tr></thead><tbody>{(frp.prices || []).filter(p => p.grp === 'styling').map(row)}</tbody></table></div>
+    <div className="fp-lines"><table><thead><tr><th>Waterproofing (per sq ft, before GST)</th><th>Unit</th><th>Rate (₹)</th></tr></thead><tbody>{(frp.prices || []).filter(p => p.grp === 'waterproofing').map(row)}</tbody></table></div>
     <div className="fp-lines"><table><thead><tr><th>Optional upgrades (blank shows “Price on request”)</th><th>Unit</th><th>Rate (₹)</th></tr></thead><tbody>{(frp.prices || []).filter(p => p.grp === 'upgrade').map(row)}</tbody></table></div>
     <h3 className="fp-form-title">Proposal terms</h3>
     <div className="form-grid fp-three">
@@ -598,7 +944,7 @@ function includedCards(p) {
 
 const fileName = (quote) => {
   const p = quote.proposal;
-  const what = p.product === 'jacuzzi' ? `Massage-bath-tub_${p.system.seats}-seater` : `FRP_${ft(p.pool.lengthFt)}x${ft(p.pool.widthFt)}`;
+  const what = p.product === 'equipment' ? 'Equipment' : p.product === 'consultancy' ? `Consultancy-${p.consultancy.audience === 'architect' ? 'architects' : 'end-user'}` : p.product === 'waterproofing' ? `Waterproofing-${Math.round(p.waterproofing.areaSqft)}sqft` : p.product === 'styling' ? `Tiling-${p.styling.seriesName}` : p.product === 'jacuzzi' ? `Massage-bath-tub_${p.system.seats}-seater` : `FRP_${ft(p.pool.lengthFt)}x${ft(p.pool.widthFt)}`;
   return `Quotation_${p.customer.name}_${p.customer.location}_${what}_Proposal`.replace(/[^A-Za-z0-9.]+/g, '_').replace(/_+/g, '_');
 };
 
@@ -609,7 +955,7 @@ function JacuzziDocument({ quote }) {
   const Foot = ({ n }) => <footer className="fp-foot"><div><span>{c.name} · {c.address}</span><strong>Call {c.phone} · {c.email}</strong></div><span>Ref {quote.reference} · Page {n} of 2</span></footer>;
   const Head = ({ title, sub }) => <header className="fp-head"><span className="fp-logo"><img src={logoUrl} alt="Crystal Pools"/></span><div><h2>{title}</h2><p>{sub}</p></div><aside><b>MASSAGE BATH TUB SYSTEM</b><span>Prepared for {p.customer.name} · {p.customer.location}</span></aside></header>;
   const Draft = () => draft ? <div className="fp-draft">DRAFT · NOT YET APPROVED</div> : null;
-  return <div className="fp-doc">
+  return <div className="fp-doc jz">
     <section className="fp-page fp-cover">
       <div className="fp-hero"/>
       <div className="fp-cover-top"><span className="fp-logo big"><img src={logoUrl} alt="Crystal Pools"/></span>
@@ -650,6 +996,10 @@ function JacuzziDocument({ quote }) {
 
 export function ProposalDocument({ quote }) {
   if (quote.proposal?.product === 'jacuzzi') return <JacuzziDocument quote={quote}/>;
+  if (quote.proposal?.product === 'styling') return <StylingDocument quote={quote}/>;
+  if (quote.proposal?.product === 'waterproofing') return <WaterproofDocument quote={quote}/>;
+  if (quote.proposal?.product === 'equipment') return <EquipmentDocument quote={quote}/>;
+  if (quote.proposal?.product === 'consultancy') return <ConsultancyDocument quote={quote}/>;
   const p = quote.proposal, t = p.terms, c = t.company, pool = p.pool, e = p.equipment, w = t.warranty, pay = quote.payments;
   const [, brand = c.name, suffix = ''] = c.name.match(/^(.*?)\s*(\(.*)$/) || [];
   const signOff = c.name.toUpperCase().replace(/[().]/g, '').replace(/\s+/g, ' ');
@@ -743,6 +1093,129 @@ export function ProposalDocument({ quote }) {
   </div>;
 }
 
+function WaterproofSteps({ quote }) {
+  const p = quote.proposal, w = p.waterproofing;
+  return <ol className="fp-steps">
+    <li><strong>Read the requirement</strong><span>{p.requirementNumber} from {p.preparedBy?.name || 'staff'}: {ft(w.lengthFt)} × {ft(w.breadthFt)} ft{w.brickBat ? ', with brick bat for the floor' : ''}.</span></li>
+    <li><strong>Calculated the area</strong><span>{num(w.areaSqft)} sq ft, with 5% extra: {num(w.billableSqft)} sq ft charged.</span></li>
+    <li><strong>Priced it from the waterproofing list</strong><span>{quote.lines.map(l => `${l.name} ${rupees(l.rate)} per sq ft`).join(' + ')}, rounded to {inr(quote.total)} + GST, transport extra.</span></li>
+    <li><strong>Drafted the quotation</strong><span>{quote.reference}, valid {p.terms.validityDays} days, paid in {quote.payments.map(x => `${x.percent}%`).join(' / ')} stages.</span></li>
+  </ol>;
+}
+
+// The waterproofing quotation: two A4 pages in the green palette.
+function WaterproofDocument({ quote }) {
+  const p = quote.proposal, t = p.terms, c = t.company, w = p.waterproofing, pay = quote.payments, draft = quote.status !== 'approved';
+  const Foot = ({ n }) => <footer className="fp-foot"><div><span>{c.name} · {c.address}</span><strong>Call {c.phone} · {c.email}</strong></div><span>Ref {quote.reference} · Page {n} of 2</span></footer>;
+  const Head = ({ title, sub }) => <header className="fp-head"><span className="fp-logo"><img src={logoUrl} alt="Crystal Pools"/></span><div><h2>{title}</h2><p>{sub}</p></div><aside><b>WATERPROOFING PROPOSAL</b><span>Prepared for {p.customer.name} · {p.customer.location}</span></aside></header>;
+  const Draft = () => draft ? <div className="fp-draft">DRAFT · NOT YET APPROVED</div> : null;
+  return <div className="fp-doc wp">
+    <section className="fp-page fp-cover">
+      <div className="fp-hero"/>
+      <div className="fp-cover-top"><span className="fp-logo big"><img src={logoUrl} alt="Crystal Pools"/></span>
+        <div className="fp-brand"><strong>CRYSTAL POOLS</strong><span>Committed to excellence — {c.years} years, {c.clients} happy clients</span></div></div>
+      <span className="fp-pill">WATERPROOFING PROPOSAL</span>
+      <h1 className="fp-title">Waterproofing for {num(w.areaSqft)} sq ft<br/><em>prepared, coated and plastered by our team.</em></h1>
+      <div className="fp-card-info">
+        <div><small>PREPARED FOR</small><strong>{p.customer.name}</strong><span>{p.customer.location}</span></div>
+        <div><small>DATE</small><strong>{day(quote.quoteDate)}</strong></div>
+        <div><small>VALID TILL</small><strong>{day(quote.validTill)}</strong><span>{t.validityDays} days</span></div>
+        <div><small>REFERENCE</small><strong className="fp-ref">{quote.reference}</strong></div>
+      </div>
+      <div className="fp-package">
+        <div><small>YOUR PACKAGE PRICE</small><strong>{inr(quote.total)}<em> + GST</em></strong><p>{w.included.join(', ')}. Transport is extra.</p></div>
+        <aside><small>PAY IN {pay.length} STAGES</small>{pay.map((x, i) => <div key={i}><b>{x.percent}%</b><span>{['to book the work', 'before the work starts', 'on completion'][i]}</span></div>)}</aside>
+      </div>
+      <Foot n={1}/><Draft/>
+    </section>
+
+    <section className="fp-page">
+      <Head title="Your waterproofing" sub="Area, what is included and the terms"/>
+      <h3 className="fp-h">Area</h3>
+      <table className="st-table"><tbody>
+        <tr><th>Size</th><td>{ft(w.lengthFt)} × {ft(w.breadthFt)} ft</td></tr>
+        <tr><th>Area</th><td>{num(w.areaSqft)} sq ft, with 5% extra: {num(w.billableSqft)} sq ft charged</td></tr>
+      </tbody></table>
+      <h3 className="fp-h">Price</h3>
+      <table className="st-table"><tbody>
+        {quote.lines.map(l => <tr key={l.code}><th>{l.name}</th><td>{rupees(l.rate)} per sq ft × {num(l.qty)} sq ft</td></tr>)}
+        <tr><th>Package price</th><td><b>{inr(quote.total)} + GST, transport extra</b></td></tr>
+      </tbody></table>
+      <div className="fp-terms"><small>IMPORTANT TERMS</small><p>This quotation is valid for <b>{t.validityDays} days</b> (until {fullDay(quote.validTill)}). GST is charged on top of the package price, and transport is charged separately. Payment: {pay.map(x => `${x.percent}%`).join(', ')} as above.</p></div>
+      <p className="fp-regards">Thanks and regards, for {c.name}</p>
+      <Foot n={2}/><Draft/>
+    </section>
+  </div>;
+}
+
+function StylingSteps({ quote }) {
+  const p = quote.proposal, s = p.styling;
+  return <ol className="fp-steps">
+    <li><strong>Read the requirement</strong><span>{p.requirementNumber} from {p.preparedBy?.name || 'staff'}: tiling {s.workName.toLowerCase()}, {s.seriesName}, {ft(s.lengthFt)} × {ft(s.breadthFt)}{s.heightFt ? ` × ${ft(s.heightFt)}` : ''} ft.</span></li>
+    <li><strong>Calculated the area</strong><span>{num(s.areaSqft)} sq ft{s.extraPercent ? `, with 10% extra: ${num(s.billableSqft)} sq ft charged` : ''}.</span></li>
+    <li><strong>Priced it from the styling list</strong><span>{quote.lines.map(l => `${l.name} ${rupees(l.rate)} per sq ft`).join(' + ')}, rounded to {inr(quote.total)} + GST, transport extra.</span></li>
+    <li><strong>Drafted the quotation</strong><span>{quote.reference}, valid {p.terms.validityDays} days, paid in {quote.payments.map(x => `${x.percent}%`).join(' / ')} stages.</span></li>
+  </ol>;
+}
+
+// The tiling quotation: two A4 pages in the plum palette. Mural designs show the attached image.
+function StylingDocument({ quote }) {
+  const p = quote.proposal, t = p.terms, c = t.company, s = p.styling, pay = quote.payments, draft = quote.status !== 'approved';
+  const [img, setImg] = useState(null);
+  useEffect(() => {
+    let live = true;
+    if (s.imagePath) stylingImageUrl(s.imagePath).then(url => { if (live) setImg(url); }).catch(() => {});
+    return () => { live = false; };
+  }, [s.imagePath]);
+  const Foot = ({ n }) => <footer className="fp-foot"><div><span>{c.name} · {c.address}</span><strong>Call {c.phone} · {c.email}</strong></div><span>Ref {quote.reference} · Page {n} of 2</span></footer>;
+  const Head = ({ title, sub }) => <header className="fp-head"><span className="fp-logo"><img src={logoUrl} alt="Crystal Pools"/></span><div><h2>{title}</h2><p>{sub}</p></div><aside><b>TILING PROPOSAL</b><span>Prepared for {p.customer.name} · {p.customer.location}</span></aside></header>;
+  const Draft = () => draft ? <div className="fp-draft">DRAFT · NOT YET APPROVED</div> : null;
+  const finish = s.series === 'mural' ? 'Mural design, as attached'
+    : s.finish === 'plain' ? `Plain, ${s.colour}`
+    : `Random mix ${s.mix?.code === 'custom' ? '(custom)' : s.mix?.code}`;
+  return <div className="fp-doc st">
+    <section className="fp-page fp-cover">
+      <div className="fp-hero"/>
+      <div className="fp-cover-top"><span className="fp-logo big"><img src={logoUrl} alt="Crystal Pools"/></span>
+        <div className="fp-brand"><strong>CRYSTAL POOLS</strong><span>Committed to excellence — {c.years} years, {c.clients} happy clients</span></div></div>
+      <span className="fp-pill">TILING PROPOSAL</span>
+      <h1 className="fp-title">Tiling {s.workName.toLowerCase()} with {s.seriesName}<br/><em>supplied and fixed by our team.</em></h1>
+      {img && <img className="st-image" src={img} alt={`Mural design for ${p.customer.name}`}/>}
+      <div className="fp-card-info">
+        <div><small>PREPARED FOR</small><strong>{p.customer.name}</strong><span>{p.customer.location}</span></div>
+        <div><small>DATE</small><strong>{day(quote.quoteDate)}</strong></div>
+        <div><small>VALID TILL</small><strong>{day(quote.validTill)}</strong><span>{t.validityDays} days</span></div>
+        <div><small>REFERENCE</small><strong className="fp-ref">{quote.reference}</strong></div>
+      </div>
+      <div className="fp-package">
+        <div><small>YOUR PACKAGE PRICE</small><strong>{inr(quote.total)}<em> + GST</em></strong><p>{s.workName} · {s.seriesName} · {finish}. Transport is extra.</p></div>
+        <aside><small>PAY IN {pay.length} STAGES</small>{pay.map((x, i) => <div key={i}><b>{x.percent}%</b><span>{['to book the work', 'before the work starts', 'on completion'][i]}</span></div>)}</aside>
+      </div>
+      <Foot n={1}/><Draft/>
+    </section>
+
+    <section className="fp-page">
+      <Head title="Your tiling" sub="Area, finish, price and terms"/>
+      <h3 className="fp-h">Area and finish</h3>
+      <table className="st-table"><tbody>
+        <tr><th>Work</th><td>{s.workName}</td></tr>
+        <tr><th>Tile series</th><td>{s.seriesName}</td></tr>
+        <tr><th>Size</th><td>{ft(s.lengthFt)} × {ft(s.breadthFt)}{s.heightFt ? ` × ${ft(s.heightFt)}` : ''} ft</td></tr>
+        <tr><th>Area</th><td>{num(s.areaSqft)} sq ft{s.extraPercent ? `, with 10% extra: ${num(s.billableSqft)} sq ft charged` : ''}</td></tr>
+        <tr><th>Finish</th><td>{finish}{s.mix?.composition ? ` · ${s.mix.composition.map(x => `${x.colour} ${num(x.percent)}%`).join(', ')}` : ''}</td></tr>
+      </tbody></table>
+      <h3 className="fp-h">Price</h3>
+      <table className="st-table"><tbody>
+        {quote.lines.map(l => <tr key={l.code}><th>{l.name}</th><td>{rupees(l.rate)} per sq ft × {num(l.qty)} sq ft</td></tr>)}
+        <tr><th>Package price</th><td><b>{inr(quote.total)} + GST, transport extra</b></td></tr>
+      </tbody></table>
+      <div className="fp-terms"><small>IMPORTANT TERMS</small><p>This quotation is valid for <b>{t.validityDays} days</b> (until {fullDay(quote.validTill)}). GST is charged on top of the package price, and transport is charged separately. Payment: {pay.map(x => `${x.percent}%`).join(', ')} as above.</p></div>
+      <p className="fp-regards">Thanks and regards, for {c.name}</p>
+      <Foot n={2}/><Draft/>
+    </section>
+  </div>;
+}
+
 export function ProposalViewer({ quote, close, onEdit }) {
   const [zoom, setZoom] = useState(1), ref = useRef(null);
   const customerPhone = quote.proposal?.customer?.phone;
@@ -761,7 +1234,7 @@ export function ProposalViewer({ quote, close, onEdit }) {
   };
   return createPortal(<div className="fp-viewer" role="dialog" aria-modal="true" aria-label={`Proposal ${quote.reference}`} tabIndex={-1} ref={ref}>
     <div className="fp-toolbar"><div><strong>{quote.reference}</strong><span>{quote.status === 'approved' ? `Approved · valid till ${day(quote.validTill)}` : 'Draft: approve it before sending it to the customer'}</span></div>
-      <Button primary onClick={print}><Printer size={15}/>Print / save PDF</Button>{onEdit && <Button onClick={onEdit} style={{ color: "#000" }}><Pencil size={15}/>Edit PDF</Button>}{customerPhone && <Button onClick={() => window.open(whatsappUrl(customerPhone, quote.proposal?.customer?.name, quote), "_blank", "noopener")}><Send size={15}/>Share on WhatsApp</Button>}<Button onClick={close} aria-label="Close proposal" style={{ color: "#000", background: "#fff" }}><X size={15}/>Close</Button></div>
+      <Button primary onClick={print}><Printer size={15}/>Print / save PDF</Button>{onEdit && <Button onClick={onEdit} style={{ color: "#000" }}><Pencil size={15}/>Edit PDF</Button>}{customerPhone && <Button onClick={() => window.open(whatsappUrl(customerPhone, quote.proposal?.customer?.name, quote), "_blank", "noopener")} style={{ color: "#000", background: "#fff", opacity: 1 }}><Send size={15}/>Share on WhatsApp</Button>}<Button onClick={close} aria-label="Close proposal" style={{ color: "#000", background: "#fff" }}><X size={15}/>Close</Button></div>
     <div className="fp-stage" style={{ '--fp-zoom': zoom }}><ProposalDocument quote={quote}/></div>
   </div>, document.body);
 }

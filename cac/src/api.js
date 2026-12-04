@@ -91,3 +91,30 @@ export async function drawingUrl(path) {
   if (error || !data?.signedUrl) throw new Error('Could not open the file. Try again.');
   return data.signedUrl;
 }
+
+// Styling (tiling) mural images: private "cac-styling-images" bucket, staff only.
+export const STYLING_BUCKET = 'cac-styling-images';
+const STYLING_TYPES = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', webp: 'image/webp' };
+// Uploads the image and returns its object name (the requirement keeps that name).
+export async function uploadStylingImage(file) {
+  const ext = (file.name.split('.').pop() || '').toLowerCase();
+  if (!STYLING_TYPES[ext]) throw new Error('Use a PNG, JPEG or WebP image for the mural.');
+  if (file.size > 15 * 1024 * 1024) throw new Error('Use an image up to 15 MB.');
+  const name = `${crypto.randomUUID().replaceAll('-', '')}.${ext}`;
+  const { error } = await supabase.storage.from(STYLING_BUCKET).upload(name, file, { contentType: STYLING_TYPES[ext], upsert: false });
+  if (error) throw new Error(error.message.includes('row-level security') ? 'Only CAC staff can attach the mural image.' : error.message);
+  return name;
+}
+// A 10-minute link to a mural image, for the proposal.
+export async function stylingImageUrl(name) {
+  const { data, error } = await supabase.storage.from(STYLING_BUCKET).createSignedUrl(name, 600);
+  if (error || !data?.signedUrl) throw new Error('Could not open the image. Try again.');
+  return data.signedUrl;
+}
+
+// The Minder price list (reference data, staff can read it). Minder prices are before GST.
+export async function loadMinderItems() {
+  const { data, error } = await supabase.from('minder_item').select('code,description,unit,minder_price,sort').order('sort');
+  if (error) throw error;
+  return (data || []).map(r => ({ code: r.code, description: r.description, unit: r.unit, minderPrice: Number(r.minder_price) }));
+}
