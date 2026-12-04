@@ -149,5 +149,24 @@ export const homePage = {
         },
       },
     },
+    {
+      title: 'Instagram testimonials',
+      fields: {
+        'igTestimonials.eyebrow': { type: 'text', label: 'Small label', default: 'Client stories' },
+        'igTestimonials.heading': { type: 'text', label: 'Heading', default: 'Watch what our clients say' },
+        'igTestimonials.items': {
+          type: 'list', resizable: true,
+          label: 'Testimonial cards',
+          help: 'Each card links to the client’s Instagram reel or post. Paste the full link (https://www.instagram.com/…). Add a cover photo, or leave it empty to show the Instagram card.',
+          item: {
+            name: { type: 'text', label: 'Customer name' },
+            project: { type: 'text', label: 'Type of project (for example, Residential swimming pool)' },
+            link: { type: 'text', label: 'Instagram link (reel or post)' },
+            cover: { type: 'image', label: 'Cover photo (optional)' },
+          },
+          default: [],
+        },
+      },
+    },
   ],
 } satisfies PageSchema;

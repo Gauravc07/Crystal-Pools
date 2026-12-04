@@ -10,6 +10,7 @@ import CompanyStatsSection from '../components/CompanyStatsSection';
 import ServicesBentoSection from '../components/ServicesBentoSection';
 import ProductsBentoSection from '../components/ProductsBentoSection';
 import EsteemedClientsSection from '../components/EsteemedClientsSection';
+import InstagramTestimonials from '../components/InstagramTestimonials';
 import TestimonialsSection from '../components/TestimonialsSection';
 
 import CrossfadeVideo from '../components/CrossfadeVideo';
@@ -170,6 +171,9 @@ export default function Home() {
 
       {/* 7. Esteemed Clients */}
       <EsteemedClientsSection />
+
+      {/* 8. Instagram testimonials */}
+      <InstagramTestimonials />
     </div>
   );
 }
