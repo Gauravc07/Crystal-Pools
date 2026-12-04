@@ -26,7 +26,7 @@ test('the agent reproduces the Mr Nilesh Shukla proposal from his requirement', 
   assert.match(requirement.number, /^REQ\/\d{2}-\d{2}\/0001$/);
   assert.equal(requirement.status, 'approved');
   assert.equal(requirement.quote_id, quote.id);
-  assert.match(quote.reference, /^FRP\/SK\/\d{2}\/[A-Z][a-z]{2}\/01$/);
+  assert.match(quote.reference, /^FRP\/SK\/\d{2}\/[A-Z][a-z]{2}\/01-V1$/);
   assert.equal(quote.name, 'Mr Nilesh Shukla · Mahabaleshwar · 30 × 12 ft');
   assert.equal(quote.status, 'approved');
   assert.equal(quote.approved_by, sagar);
@@ -36,7 +36,7 @@ test('the agent reproduces the Mr Nilesh Shukla proposal from his requirement', 
   assert.deepEqual([p.pool.tiles_long, p.pool.tiles_wide, p.pool.tile_colour, p.pool.tile_size_in], [180, 72, 'Dark blue', 2]);
   const e = p.equipment;
   assert.deepEqual([e.filter, e.media_kg, e.pump_hp, e.lights, e.skimmers, e.jets, e.drains, e.suction_points, e.ladders, e.hose_m, e.dispenser],
-    ['450', 100, 1, 11, 1, 0, 1, 1, 1, 11, false]);   // 450Ø filter, 1 hp, 1 skimmer, perimeter 84 ft ÷ 8 → 11 lights, 11 m hose
+    ['450', 40, 1, 11, 1, 0, 1, 1, 1, 9, false]);   // 450Ø filter (40 kg sand), 1 hp, 1 skimmer, perimeter 84 ft ÷ 8 → 11 lights, 11 m hose
   assert.ok(['filter', 'media_kg', 'pump_hp', 'lights', 'hose_m'].every(k => p.auto.includes(k)));
   assert.equal(p.flow_m3h, 10.44);
   assert.equal(p.pool.perimeter_ft, 84);
@@ -64,13 +64,13 @@ test('the agent reproduces the Mr Nilesh Shukla proposal from his requirement', 
 
   // Numbering continues per month.
   const second = await as_(ctx, sagar, 'submit_frp_requirement', { p_values: { ...nilesh(), customer_name: 'Mrs Asha Patil', location: 'Wai' } });
-  assert.match(second.quote.reference, /\/02$/);
+  assert.match(second.quote.reference, /\/02-V1$/);
   assert.match(second.requirement.number, /\/0002$/);
 
   // Past the 99th proposal of a month the number grows to three digits instead of clashing with the 10th.
   await ctx.db.query(`update cac.doc_counter set n = 99 where prefix = 'FRP'`);
   const hundredth = await as_(ctx, sagar, 'submit_frp_requirement', { p_values: { ...nilesh(), customer_name: 'Mr Hundred' } });
-  assert.match(hundredth.quote.reference, /^FRP\/SK\/\d{2}\/[A-Z][a-z]{2}\/100$/);
+  assert.match(hundredth.quote.reference, /^FRP\/SK\/\d{2}\/[A-Z][a-z]{2}\/100-V1$/);
 });
 
 test('the agent: sizes from the Jaiswal quote, explicit choices, large pools and swapped sides', async t => {
@@ -86,7 +86,7 @@ test('the agent: sizes from the Jaiswal quote, explicit choices, large pools and
   const chosen = await ctx.rpc('sales', 'submit_frp_requirement', { p_values: withDetails({ lights: 6, suction_points: 1, dispenser: true, hose_m: 9, filter: '700', pump_hp: 2, ladders: 3 }) });
   const c = chosen.quote.proposal;
   assert.deepEqual([c.equipment.lights, c.equipment.suction_points, c.equipment.dispenser, c.equipment.hose_m, c.equipment.filter, c.equipment.media_kg, c.equipment.pump_hp, c.equipment.ladders],
-    [11, 1, false, 11, '450', 100, 1, 1]);
+    [11, 1, false, 9, '450', 40, 1, 1]);
   assert.equal(c.auto.length, 10);
   const codes = chosen.quote.lines.map(l => l.code);
   assert.ok(!codes.includes('dispenser') && codes.includes('filtration_basic'));
@@ -101,11 +101,11 @@ test('the agent: sizes from the Jaiswal quote, explicit choices, large pools and
   assert.equal(tiny.quote.proposal.equipment.skimmers, 1);
 
   // A large pool needs more than a 650Ø filter can do: the agent keeps the 650Ø and says so.
-  const big = await ctx.rpc('sales', 'submit_frp_requirement', { p_values: withDetails({ length_ft: 50, width_ft: 20, depth_ft: 6 }) });
-  assert.equal(big.quote.proposal.equipment.filter, '450');
+  const big = await ctx.rpc('sales', 'submit_frp_requirement', { p_values: withDetails({ length_ft: 40, width_ft: 20, depth_ft: 6 }) });
+  assert.equal(big.quote.proposal.equipment.filter, '650');
   assert.equal(big.quote.issues[0].level, 'warn');
   assert.match(big.quote.issues[0].text, /engineer/);
-  assert.deepEqual([big.quote.proposal.equipment.skimmers, big.quote.proposal.equipment.jets, big.quote.proposal.equipment.hose_m, big.quote.proposal.equipment.lights], [1, 0, 11, 18]);
+  assert.deepEqual([big.quote.proposal.equipment.skimmers, big.quote.proposal.equipment.jets, big.quote.proposal.equipment.hose_m, big.quote.proposal.equipment.lights], [1, 0, 11, 15]);
 
   // Length is always the longer side.
   const swapped = await ctx.rpc('sales', 'submit_frp_requirement', { p_values: withDetails({ length_ft: 12, width_ft: 30 }) });
@@ -124,14 +124,10 @@ test('requirement forms are validated and only the right roles submit them', asy
   await bad({ ...nilesh(), visit_date: 'yesterday' }, /visit date/);
   await bad({ ...nilesh(), type: 'concrete_pool' }, /requirement type/);
   await bad({ ...nilesh(), details: null }, /pool details/);
-  await bad(withDetails({ length_ft: '' }), /length, width and depth/);
-  await bad(withDetails({ length_ft: 100 }), /Pool length \(ft\) must be between 6 and 60/);
+  await bad(withDetails({ length_ft: '' }), /length and width/);
+  await bad(withDetails({ length_ft: 100 }), /Pool length \(ft\) must be between 6 and 40/);
   await bad(withDetails({ depth_ft: 'deep' }), /Pool depth \(ft\) must be a number/);
   await bad(withDetails({ tile_colour: 'Red' }), /tile print colour/);
-  await bad(withDetails({ filter: '900' }), /650Ø or 700Ø/);
-  await bad(withDetails({ pump_hp: 3 }), /between 1.5 and 2/);
-  await bad(withDetails({ lights: 2.5 }), /whole number/);
-  await bad(withDetails({ hose_m: 10 }), /9 m, 11 m or 15 m/);
   await bad(withDetails({ upgrades: ['rocket'] }), /from the list/);
   await bad(withDetails({ notes: 'x'.repeat(2001) }), /2,000/);
   for (const role of ['engineer', 'project', 'viewer']) {
@@ -207,7 +203,7 @@ test('every quotation is approved when it is made; a price change makes a new ap
   const v2 = await ctx.rpc('commercial', 'rerun_frp_agent', { p_requirement: requirement.id });
   assert.equal(v2.version, 2);
   assert.equal(v2.status, 'approved');
-  assert.equal(v2.reference, `${quote.reference}-R1`);
+  assert.equal(v2.reference, `${quote.reference.split('-')[0]}-V2`);
   assert.equal((await ctx.one(`select status from cac.frp_quote where id = $1`, [quote.id])).status, 'superseded');
 
   // A missing package rate stops the quotation.
@@ -286,7 +282,7 @@ test('the office edits prices: the agent regenerates as an approved quotation, a
 
   // Filtration at ₹1,40,000 instead of ₹1,45,000, and a price for the heat pump.
   const edited = await ctx.rpc('admin', 'regenerate_frp_quote', { p_quote: repriced.id, p_rates: { filtration_basic: 140000, heat_pump: '185000' } });
-  assert.deepEqual([edited.version, edited.reference, edited.status], [3, `${quote.reference}-R2`, 'approved']);
+  assert.deepEqual([edited.version, edited.reference, edited.status], [3, `${quote.reference.split('-')[0]}-V3`, 'approved']);
   assert.equal(edited.total, 874600 - 5000);
   const filtration = edited.lines.find(l => l.code === 'filtration_basic');
   assert.deepEqual([filtration.rate, filtration.list_rate, filtration.edited], [140000, 145000, true]);
@@ -351,4 +347,52 @@ test('discount: office only, with a reason, as a new approved quotation; the sit
   // Changes to a direct quotation are approved at once too.
   const directDiscount = await ctx.rpc('commercial', 'set_frp_discount', { p_quote: direct.quote.id, p_amount: 5000, p_reason: 'Paid in advance' });
   assert.deepEqual([directDiscount.version, directDiscount.status, directDiscount.total], [2, 'approved', 869600]);
+});
+
+test('kids pool, sit out, steps, the 50,000 litre rule and V numbering', async t => {
+  const ctx = await setup(t);
+  const shell = q => q.lines.find(l => l.code === 'shell').amount;
+  const base = await ctx.rpc('sales', 'submit_frp_requirement', { p_values: nilesh() });
+  assert.equal(shell(base.quote), 729600);
+  assert.equal(base.quote.reference.endsWith('-V1'), true);
+  assert.equal(base.quote.proposal.equipment.filter, '450');
+  assert.equal(base.quote.proposal.equipment.pump_hp, 1);
+  assert.equal(base.quote.proposal.equipment.hose_m, 9);
+
+  // Sit out (default 18 × 18 in = 2.25 sq ft) and steps (1 × 1 ft each) take area off the shell
+  const sit = await ctx.rpc('sales', 'submit_frp_requirement', { p_values: withDetails({ sit_out: { enabled: true, side: 'Left', length_in: 18, width_in: 18 } }) });
+  assert.equal(shell(sit.quote), 729600 - 2250);
+  const steps = await ctx.rpc('sales', 'submit_frp_requirement', { p_values: withDetails({ steps: 3 }) });
+  assert.equal(shell(steps.quote), 729600 - 3000);
+
+  // Separate kids pool: its own skimmer, drain, inlet and light; main pool length capped at 40 ft
+  const kid = { enabled: true, type: 'separate', length_ft: 20, width_ft: 10, height_ft: 3, colour: 'Aqua' };
+  const sep = await ctx.rpc('sales', 'submit_frp_requirement', { p_values: withDetails({ kids: kid }) });
+  assert.equal(sep.quote.proposal.equipment.skimmers, 2);
+  assert.equal(sep.quote.proposal.equipment.drains, 2);
+  assert.equal(sep.quote.proposal.equipment.inlets, 3);
+  assert.equal(sep.quote.proposal.equipment.lights, 12);
+  assert.equal(sep.quote.proposal.pool.kids_colour, 'Aqua');
+  await assert.rejects(ctx.rpc('sales', 'submit_frp_requirement', { p_values: withDetails({ length_ft: 41 }) }), /between 6 and 40/);
+
+  // Integrated kids pool: main + kids length together up to 40 ft, one extra light
+  await assert.rejects(ctx.rpc('sales', 'submit_frp_requirement', { p_values: withDetails({ kids: { enabled: true, type: 'integrated', length_ft: 15, width_ft: 10, height_ft: 3 } }) }), /cannot be longer than 40/);
+  const integrated = await ctx.rpc('sales', 'submit_frp_requirement', { p_values: withDetails({ length_ft: 25, kids: { enabled: true, type: 'integrated', length_ft: 15, width_ft: 10, height_ft: 3 } }) });
+  assert.equal(integrated.quote.proposal.equipment.skimmers, 1);
+  assert.equal(integrated.quote.proposal.equipment.lights, 11);
+
+  // Above 50,000 litres: 650Ø filter, 2 hp pump, 11 m hose, ₹1,65,000 package
+  const big = await ctx.rpc('sales', 'submit_frp_requirement', { p_values: withDetails({ length_ft: 40, width_ft: 20, depth_ft: 6 }) });
+  assert.deepEqual([big.quote.proposal.equipment.filter, big.quote.proposal.equipment.pump_hp, big.quote.proposal.equipment.hose_m], ['650', 2, 11]);
+  assert.ok(big.quote.lines.some(l => l.code === 'filtration_650' && l.amount === 165000));
+
+  // Water descents and a fountain are recorded and listed as upgrades
+  const extras = await ctx.rpc('sales', 'submit_frp_requirement', { p_values: withDetails({ water_descents: 2, fountain: 'lion', robot_cleaner: true, special: ['Jacuzzi 4-seater'] }) });
+  assert.equal(extras.quote.proposal.equipment.water_descents, 2);
+  assert.ok(extras.quote.proposal.upgrades.some(u => u.code === 'lion') && extras.quote.proposal.upgrades.some(u => u.code === 'robot_cleaner'));
+  await assert.rejects(ctx.rpc('sales', 'submit_frp_requirement', { p_values: withDetails({ water_descents: 5 }) }), /between 0 and 4/);
+
+  // Later versions are V2, V3 ...
+  const v2 = await ctx.rpc('commercial', 'rerun_frp_agent', { p_requirement: base.requirement.id });
+  assert.equal(v2.reference, `${base.quote.reference.split('-')[0]}-V2`);
 });

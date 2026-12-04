@@ -77,8 +77,16 @@ export function RequirementsPage({ ctx, search }) {
     {current && !editing && <RequirementSheet ctx={ctx} requirement={current} close={() => setOpenId(null)} edit={() => setEditing(current)}
       openQuote={quote => field ? setViewing(quote) : setQuoteId(quote.id)}/>}
     {openQuote && <FrpQuoteSheet ctx={ctx} quote={openQuote} close={() => setQuoteId(null)} open={setViewing} show={setQuoteId}/>}
-    {viewing && <ProposalViewer quote={viewing} close={() => setViewing(null)}/>}
+    {viewing && <ProposalViewer quote={viewing} close={() => setViewing(null)} onEdit={() => { const req = reqs.find(x => x.id === viewing.requirementId); setViewing(null); if (req) setEditing(req); }}/>}
   </>;
+}
+
+function whatsappLink(x, quote) {
+  const digits = String(x.phone || "").replace(/\D/g, "");
+  const number = digits.length === 10 ? "91" + digits : digits;
+  const text = "Hello " + x.customerName + ", your Crystal Pools quotation " + quote.reference + " for your FRP swimming pool is ready. "
+    + "Package price " + inr(quote.total) + " + GST, paid in three stages (50 / 40 / 10 %). Please reply if you would like to go ahead, or to change anything.";
+  return "https://wa.me/" + number + "?text=" + encodeURIComponent(text);
 }
 
 function RequirementSheet({ ctx, requirement: x, close, edit, openQuote }) {
@@ -101,6 +109,7 @@ function RequirementSheet({ ctx, requirement: x, close, edit, openQuote }) {
     {latest?.status === 'approved' && latest.remark && <p className="fp-issue ok"><MessageSquare size={15}/><span><strong>Remark from the office:</strong> {latest.remark}</span></p>}
     <div className="record-details">{fields.map(([k, v]) => <div className={`detail-field ${['Equipment', 'Notes', 'Optional upgrades', 'Office prices'].includes(k) ? 'wide' : ''}`} key={k}><label>{k}</label><p>{v}</p></div>)}</div>
     <div className="fp-actions">
+      {!field && latest && x.phone && <Button onClick={() => window.open(whatsappLink(x, latest), "_blank", "noopener")}><Send size={14}/>Send quotation on WhatsApp</Button>}
       {editable && <Button onClick={edit}><Pencil size={14}/>{x.status === 'returned' ? 'Change and resubmit' : 'Edit requirement'}</Button>}
       {latest ? <Button primary onClick={() => openQuote(latest)}>{field ? <><Printer size={14}/>Open quotation</> : <>Review quotation {latest.reference}</>}</Button>
         : <span className="muted small-text">{field ? (x.status === 'returned' ? 'Change the requirement and submit it again.' : 'The quotation is ready. Open it to print or save as PDF.') : 'No quotation yet.'}</span>}
@@ -110,9 +119,38 @@ function RequirementSheet({ ctx, requirement: x, close, edit, openQuote }) {
 }
 
 // ── Requirement form ───────────────────────────────────────────────────────
-const blankDetails = () => ({ lengthFt: '', widthFt: '', depthFt: '', tileColour: 'Dark blue', tileSizeIn: '2', filter: '', mediaKg: '', pumpHp: '', lights: '', skimmers: '', jets: '', drains: '', suctionPoints: '', ladders: '', hoseM: '', dispenser: false, upgrades: [...DEFAULT_UPGRADES], notes: '' });
-const fromSaved = d => Object.fromEntries(Object.entries({ ...blankDetails(), ...d }).map(([k, v]) => [k, k === 'upgrades' ? v || [] : typeof v === 'boolean' ? v : v == null ? '' : String(v)]));
-const toDetails = d => Object.fromEntries(Object.entries(d).map(([k, v]) => [k, v === '' ? null : v]));
+
+const SPECIAL_OPTIONS = ['Jacuzzi 2-seater', 'Jacuzzi 4-seater', 'Jacuzzi 6-seater', 'Jacuzzi 8-seater', 'Jacuzzi 10-seater', 'Extra lights'];
+const FOUNTAIN_OPTIONS = [['none', 'None'], ['lion', 'Singapore lion'], ['dolphin', 'Dolphin'], ['swan', 'Swan'], ['sea_horse', 'Sea horse']];
+const WATER_DESCENT_OPTIONS = ['0', '1', '2', '3', '4'];
+const str = v => (v == null ? '' : String(v));
+
+const blankDetails = () => ({
+  lengthFt: '', widthFt: '', depthFt: '4.5', tileColour: 'Dark blue', tileSizeIn: '2',
+  kidsEnabled: false, kidsType: 'integrated', kidsLengthFt: '', kidsWidthFt: '', kidsHeightFt: '', kidsColour: 'Dark blue',
+  sitOutEnabled: false, sitOutSide: 'Left', sitOutLengthIn: '18', sitOutWidthIn: '18',
+  steps: '0', waterDescents: '0', special: [], robotCleaner: false, fountain: 'none',
+  upgrades: [...DEFAULT_UPGRADES], notes: '',
+});
+// Saved details (camel case from the server) back into the form
+const fromSaved = d => ({
+  ...blankDetails(),
+  lengthFt: str(d.lengthFt), widthFt: str(d.widthFt), depthFt: str(d.depthFt ?? '4.5'),
+  tileColour: d.tileColour || 'Dark blue', tileSizeIn: str(d.tileSizeIn ?? '2'),
+  kidsEnabled: !!d.kids?.type, kidsType: d.kids?.type || 'integrated', kidsLengthFt: str(d.kids?.lengthFt), kidsWidthFt: str(d.kids?.widthFt),
+  kidsHeightFt: str(d.kids?.heightFt), kidsColour: d.kids?.colour || 'Dark blue',
+  sitOutEnabled: !!d.sitOut?.side, sitOutSide: d.sitOut?.side || 'Left', sitOutLengthIn: str(d.sitOut?.lengthIn ?? '18'), sitOutWidthIn: str(d.sitOut?.widthIn ?? '18'),
+  steps: str(d.steps ?? '0'), waterDescents: str(d.waterDescents ?? '0'), special: d.special || [], robotCleaner: !!d.robotCleaner,
+  fountain: d.fountain || 'none', upgrades: d.upgrades || [], notes: d.notes || '',
+});
+// The form state as the server expects it (sent in snake case)
+const buildDetails = d => ({
+  lengthFt: d.lengthFt, widthFt: d.widthFt, depthFt: d.depthFt || null, tileColour: d.tileColour, tileSizeIn: d.tileSizeIn,
+  kids: d.kidsEnabled ? { enabled: true, type: d.kidsType, lengthFt: d.kidsLengthFt, widthFt: d.kidsWidthFt, heightFt: d.kidsHeightFt, colour: d.kidsColour } : { enabled: false },
+  sitOut: d.sitOutEnabled ? { enabled: true, side: d.sitOutSide, lengthIn: d.sitOutLengthIn || '18', widthIn: d.sitOutWidthIn || '18' } : { enabled: false },
+  steps: d.steps || '0', waterDescents: d.waterDescents || '0', special: d.special || [], robotCleaner: !!d.robotCleaner,
+  fountain: d.fountain || 'none', upgrades: d.upgrades || [], notes: d.notes || null,
+});
 
 function RequirementForm({ ctx, requirement, close, onSaved }) {
   const { state, notify, refresh } = ctx, field = isField(state);
@@ -121,13 +159,13 @@ function RequirementForm({ ctx, requirement, close, onSaved }) {
   const [details, setDetails] = useState(() => requirement ? fromSaved(requirement.details) : blankDetails());
   const [preview, setPreview] = useState(null), [previewError, setPreviewError] = useState(''), [error, setError] = useState(''), [saving, setSaving] = useState(false);
   const set = (k, v) => setValues(old => ({ ...old, [k]: v })), setD = (k, v) => setDetails(old => ({ ...old, [k]: v }));
-  const upgrades = (state.frp?.prices || []).filter(p => p.grp === 'upgrade');
+  const upgrades = (state.frp?.prices || []).filter(p => p.grp === 'upgrade' && !['lion', 'dolphin', 'swan', 'sea_horse', 'robot_cleaner'].includes(p.code));
   const sized = details.lengthFt && details.widthFt && details.depthFt;
   // The live summary is the agent itself (preview_frp), run without saving.
   useEffect(() => {
     if (!sized) { setPreview(null); setPreviewError(''); return; }
     let live = true;
-    const timer = setTimeout(() => rpc('preview_frp', { p_details: toSnake(toDetails(details)) })
+    const timer = setTimeout(() => rpc('preview_frp', { p_details: toSnake(buildDetails(details)) })
       .then(result => { if (live) { setPreview(result); setPreviewError(''); } })
       .catch(err => { if (live) { setPreview(null); setPreviewError(err.message); } }), 350);
     return () => { live = false; clearTimeout(timer); };
@@ -135,13 +173,16 @@ function RequirementForm({ ctx, requirement, close, onSaved }) {
   async function submit(e) {
     e.preventDefault(); setSaving(true); setError('');
     try {
-      const result = await rpc('submit_frp_requirement', { p_values: toSnake({ type: 'frp_pool', ...values, details: toDetails(details) }), p_id: requirement?.id || null });
+      const result = await rpc('submit_frp_requirement', { p_values: toSnake({ type: 'frp_pool', ...values, details: buildDetails(details) }), p_id: requirement?.id || null });
       await refresh();
       notify(`Requirement ${result.requirement.number} saved. Quotation ${result.quote.reference} is ready: open it to print or save as PDF.`);
       onSaved(result.requirement.id);
     } catch (err) { setError(err.message); } finally { setSaving(false); }
   }
   const e = preview?.equipment;
+  const kidsSum = Number(details.lengthFt || 0) + Number(details.kidsLengthFt || 0);
+  const integratedTooLong = details.kidsEnabled && details.kidsType === 'integrated' && kidsSum > 40;
+  const colourOptions = TILE_COLOURS.map(c => <option key={c}>{c}</option>);
   return <Sheet large title={requirement ? `Change ${requirement.number}` : 'New requirement'} eyebrow="AFTER A CUSTOMER VISIT" close={close}>
     <form onSubmit={submit} className="fp-form">
       <div className="form-grid">
@@ -157,16 +198,52 @@ function RequirementForm({ ctx, requirement, close, onSaved }) {
         <label>Referred by (optional)<input maxLength={120} value={values.referredBy} onChange={ev => set('referredBy', ev.target.value)} placeholder="e.g. Architect Mehta, an existing customer, Instagram"/></label>
         <label className="wide">Site address (optional)<input maxLength={500} value={values.address} onChange={ev => set('address', ev.target.value)}/></label>
       </div>
-      <h3 className="fp-form-title">Pool size and finish</h3>
+
+      <h3 className="fp-form-title">Main pool</h3>
       <div className="form-grid fp-three">
-        {[['lengthFt', 'Length (ft)', '30'], ['widthFt', 'Width (ft)', '12'], ['depthFt', 'Depth (ft)', '4.4']].map(([k, label, ph]) =>
-          <label key={k}>{label}<input required type="number" inputMode="decimal" min="0" step="0.1" value={details[k]} onChange={ev => setD(k, ev.target.value)} placeholder={ph}/></label>)}
-        <label>Tile print colour<select value={details.tileColour} onChange={ev => setD('tileColour', ev.target.value)}>{TILE_COLOURS.map(c => <option key={c}>{c}</option>)}</select></label>
+        <label>Length (ft, up to 40)<input required type="number" inputMode="decimal" min="6" max="40" step="0.1" value={details.lengthFt} onChange={ev => setD('lengthFt', ev.target.value)} placeholder="30"/></label>
+        <label>Width (ft)<input required type="number" inputMode="decimal" min="4" max="30" step="0.1" value={details.widthFt} onChange={ev => setD('widthFt', ev.target.value)} placeholder="12"/></label>
+        <label>Depth (ft)<input type="number" inputMode="decimal" min="2.5" max="10" step="0.1" value={details.depthFt} onChange={ev => setD('depthFt', ev.target.value)} placeholder="4.5"/></label>
+        <label>Tile print colour<select value={details.tileColour} onChange={ev => setD('tileColour', ev.target.value)}>{colourOptions}</select></label>
         <label>Tile size<select value={details.tileSizeIn} onChange={ev => setD('tileSizeIn', ev.target.value)}><option value="2">2 × 2 in</option><option value="1">1 × 1 in</option></select></label>
         <div className="fp-swatch-cell"><Swatch colour={details.tileColour} size={46}/></div>
       </div>
-      <h3 className="fp-form-title">Equipment <span>The FRP quotation agent sets the filtration, lights, skimmers, hose and fittings from the sales rules. Nothing to choose.</span></h3>
-      <h3 className="fp-form-title">Optional upgrades the customer asked about</h3>
+
+      <h3 className="fp-form-title">Kids pool</h3>
+      <div className="form-grid fp-three">
+        <label>Kids pool?<select value={details.kidsEnabled ? 'yes' : 'no'} onChange={ev => setD('kidsEnabled', ev.target.value === 'yes')}><option value="no">No</option><option value="yes">Yes</option></select></label>
+        {details.kidsEnabled && <>
+          <label>Kids pool is<select value={details.kidsType} onChange={ev => setD('kidsType', ev.target.value)}><option value="integrated">Integrated in the main pool</option><option value="separate">A separate kids pool</option></select></label>
+          <label>Kids pool colour<select value={details.kidsColour} onChange={ev => setD('kidsColour', ev.target.value)}>{colourOptions}</select></label>
+          <label>Kids length (ft{details.kidsType === 'separate' ? ', up to 40' : ''})<input type="number" min="2" max="40" step="0.1" value={details.kidsLengthFt} onChange={ev => setD('kidsLengthFt', ev.target.value)}/></label>
+          <label>Kids width (ft)<input type="number" min="2" max="30" step="0.1" value={details.kidsWidthFt} onChange={ev => setD('kidsWidthFt', ev.target.value)}/></label>
+          <label>Kids height (ft)<input type="number" min="1" max="6" step="0.1" value={details.kidsHeightFt} onChange={ev => setD('kidsHeightFt', ev.target.value)}/></label>
+        </>}
+      </div>
+      {details.kidsEnabled && details.kidsType === 'integrated' && <p className={`fp-issue ${integratedTooLong ? 'block' : 'ok'}`}>Main pool plus integrated kids pool length: {kidsSum || 0} ft (must not exceed 40 ft).</p>}
+      {details.kidsEnabled && <p className="muted small-text">{details.kidsType === 'separate' ? 'A separate kids pool has its own skimmer, drain, inlet and light.' : 'An integrated kids pool shares the main pool, with one extra light for it.'}</p>}
+
+      <h3 className="fp-form-title">Sit out and steps</h3>
+      <div className="form-grid fp-three">
+        <label>Sit out?<select value={details.sitOutEnabled ? 'yes' : 'no'} onChange={ev => setD('sitOutEnabled', ev.target.value === 'yes')}><option value="no">No</option><option value="yes">Yes</option></select></label>
+        {details.sitOutEnabled && <>
+          <label>Side of the sit out<select value={details.sitOutSide} onChange={ev => setD('sitOutSide', ev.target.value)}>{['Left', 'Right', 'Front', 'Back'].map(s => <option key={s}>{s}</option>)}</select></label>
+          <label>Sit out length (in)<input type="number" min="6" max="72" value={details.sitOutLengthIn} onChange={ev => setD('sitOutLengthIn', ev.target.value)}/></label>
+          <label>Sit out width (in)<input type="number" min="6" max="72" value={details.sitOutWidthIn} onChange={ev => setD('sitOutWidthIn', ev.target.value)}/></label>
+        </>}
+        <label>Number of steps (1 ft × 1 ft each)<input type="number" min="0" max="10" step="1" value={details.steps} onChange={ev => setD('steps', ev.target.value)}/></label>
+      </div>
+
+      <h3 className="fp-form-title">Water, fountain and extras</h3>
+      <div className="form-grid fp-three">
+        <label>Water descents<select value={details.waterDescents} onChange={ev => setD('waterDescents', ev.target.value)}>{WATER_DESCENT_OPTIONS.map(n => <option key={n} value={n}>{n}</option>)}</select></label>
+        <label>Fountain<select value={details.fountain} onChange={ev => setD('fountain', ev.target.value)}>{FOUNTAIN_OPTIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
+        <label className="fp-check"><input type="checkbox" checked={details.robotCleaner} onChange={ev => setD('robotCleaner', ev.target.checked)}/>Robotic pool cleaner</label>
+      </div>
+      <h3 className="fp-form-title">Special requirements</h3>
+      <div className="fp-check-grid">{SPECIAL_OPTIONS.map(o => <label key={o} className="fp-check"><input type="checkbox" checked={details.special.includes(o)} onChange={ev => setD('special', ev.target.checked ? [...details.special, o] : details.special.filter(x => x !== o))}/>{o}</label>)}</div>
+
+      <h3 className="fp-form-title">Other optional upgrades</h3>
       <div className="fp-check-grid">{upgrades.map(u => <label key={u.code} className="fp-check"><input type="checkbox" checked={details.upgrades.includes(u.code)}
         onChange={ev => setD('upgrades', ev.target.checked ? [...details.upgrades, u.code] : details.upgrades.filter(c => c !== u.code))}/>{u.name}</label>)}</div>
       <label className="spaced">Notes for the office (optional)<textarea rows={3} maxLength={2000} value={details.notes} onChange={ev => setD('notes', ev.target.value)} placeholder="Site access, budget, timeline, anything else the customer said"/></label>
@@ -184,7 +261,7 @@ function RequirementForm({ ctx, requirement, close, onSaved }) {
             </div>{(preview.issues || []).map((i, n) => <p key={n} className={`fp-issue ${i.level}`}>{i.text}</p>)}</>}
       </div>
       {error && <p className="error-inline" role="alert">{error}</p>}
-      <div className="form-footer"><Button type="button" onClick={close}>Cancel</Button><Button type="submit" primary disabled={saving}>{saving ? 'Preparing quotation…' : requirement ? 'Save and prepare a new quotation' : 'Submit requirement'}</Button></div>
+      <div className="form-footer"><Button type="button" onClick={close}>Cancel</Button><Button type="submit" primary disabled={saving || integratedTooLong}>{saving ? 'Preparing quotation…' : requirement ? 'Save and prepare a new quotation' : 'Submit requirement'}</Button></div>
     </form>
   </Sheet>;
 }
@@ -192,7 +269,7 @@ function RequirementForm({ ctx, requirement, close, onSaved }) {
 // ── Quotations: FRP proposals ──────────────────────────────────────────────
 export function FrpQuotesTab({ ctx, search }) {
   const { state } = ctx, quotes = state.records.frpQuote || [];
-  const [all, setAll] = useState(false), [openId, setOpenId] = useState(null), [viewing, setViewing] = useState(null);
+  const [all, setAll] = useState(false), [openId, setOpenId] = useState(null), [viewing, setViewing] = useState(null), [editingReq, setEditingReq] = useState(null);
   const q = search.toLowerCase();
   const rows = quotes.filter(x => all || x.status !== 'superseded').filter(x => !q || `${x.reference} ${x.name}`.toLowerCase().includes(q));
   const current = openId && quotes.find(x => x.id === openId);
@@ -204,7 +281,8 @@ export function FrpQuotesTab({ ctx, search }) {
       render={x => [cell(<button type="button" className="record-link">{x.proposal.customer.name}</button>, `${x.reference}${x.version > 1 ? ` · v${x.version}` : ''}`), `${sizeOf(x.proposal.pool)} · ${x.proposal.customer.location}`,
         <>{inr(x.total)}{x.specialPrice != null ? <small>special price</small> : officeEdits(x).length ? <small>office prices</small> : null}</>, <StatusBadge map={QUOTE_STATUS} status={x.status}/>, date(x.createdAt)]}/>
     {current && <FrpQuoteSheet ctx={ctx} quote={current} close={() => setOpenId(null)} open={setViewing} show={setOpenId}/>}
-    {viewing && <ProposalViewer quote={viewing} close={() => setViewing(null)}/>}
+    {viewing && <ProposalViewer quote={viewing} close={() => setViewing(null)} onEdit={() => { const req = (state.records.frpRequirement || []).find(x => x.id === viewing.requirementId); setViewing(null); if (req) setEditingReq(req); }}/>}
+    {editingReq && <RequirementForm ctx={ctx} requirement={editingReq} close={() => setEditingReq(null)} onSaved={() => setEditingReq(null)}/>}
   </>;
 }
 
@@ -594,7 +672,7 @@ export function ProposalDocument({ quote }) {
   </div>;
 }
 
-export function ProposalViewer({ quote, close }) {
+export function ProposalViewer({ quote, close, onEdit }) {
   const [zoom, setZoom] = useState(1), ref = useRef(null);
   useLayoutEffect(() => { const fit = () => setZoom(Math.min(1, (window.innerWidth - 24) / 820)); fit(); window.addEventListener('resize', fit); return () => window.removeEventListener('resize', fit); }, []);
   useEffect(() => {
@@ -611,7 +689,7 @@ export function ProposalViewer({ quote, close }) {
   };
   return createPortal(<div className="fp-viewer" role="dialog" aria-modal="true" aria-label={`Proposal ${quote.reference}`} tabIndex={-1} ref={ref}>
     <div className="fp-toolbar"><div><strong>{quote.reference}</strong><span>{quote.status === 'approved' ? `Approved · valid till ${day(quote.validTill)}` : 'Draft: approve it before sending it to the customer'}</span></div>
-      <Button primary onClick={print}><Printer size={15}/>Print / save PDF</Button><Button onClick={close} aria-label="Close proposal"><X size={15}/>Close</Button></div>
+      <Button primary onClick={print}><Printer size={15}/>Print / save PDF</Button>{onEdit && <Button onClick={onEdit}><Pencil size={15}/>Edit PDF</Button>}<Button onClick={close} aria-label="Close proposal" style={{ color: "#000", background: "#fff" }}><X size={15}/>Close</Button></div>
     <div className="fp-stage" style={{ '--fp-zoom': zoom }}><ProposalDocument quote={quote}/></div>
   </div>, document.body);
 }
