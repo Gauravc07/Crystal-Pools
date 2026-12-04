@@ -25,6 +25,7 @@ const list = items => items.length < 2 ? items.join('') : `${items.slice(0, -1).
 const upper = s => s.charAt(0).toUpperCase() + s.slice(1);
 const many = (n, one, more = `${one}s`) => n === 1 ? one : `${n} ${more}`;
 const sizeOf = pool => `${ft(pool.lengthFt)} × ${ft(pool.widthFt)} ft`;
+const systemLabel = p => p.product === 'jacuzzi' ? `Jacuzzi system · ${p.system.seats}-seater` : sizeOf(p.pool);
 
 export const isField = state => state.user.role === 'field';
 const canPrice = state => ['admin', 'commercial'].includes(state.user.role);
@@ -64,11 +65,11 @@ export function RequirementsPage({ ctx, search }) {
       : 'Each requirement already has the quotation the FRP agent prepared from the FRP price list. Review it, then approve it, give a special price or send it back.'}</span></div>
       {canRequire(state) && <Button primary onClick={() => setEditing({})}><Plus size={15}/>New requirement</Button>}</div>
     <div className="tabs">{tabs.map(([key, label, n]) => <button key={key} className={view === key ? 'active' : ''} onClick={() => setView(key)}>{label}<span>{n}</span></button>)}</div>
-    <DataTable head={field ? ['Requirement', 'Pool', 'Quotation', 'Status', 'Visit'] : ['Requirement', 'Pool', 'Taken by', 'Referred by', 'Quotation', 'Status', 'Visit']} rows={rows} onRow={x => setOpenId(x.id)}
+    <DataTable head={field ? ['Requirement', 'Pool or system', 'Quotation', 'Status', 'Visit'] : ['Requirement', 'Pool or system', 'Taken by', 'Referred by', 'Quotation', 'Status', 'Visit']} rows={rows} onRow={x => setOpenId(x.id)}
       empty={reqs.length ? ['Nothing here.', 'Change the tab or the search.'] : ['No requirements yet.', field ? 'After a customer visit, tap New requirement and fill in the FRP pool details.' : 'Requirements from customer visits appear here with their quotation.']}
       render={x => {
         const quote = quotes.find(v => v.id === x.quoteId), d = x.details;
-        return [cell(<button type="button" className="record-link">{x.customerName}</button>, `${x.number} · ${x.location}`), `FRP · ${ft(d.lengthFt)} × ${ft(d.widthFt)} × ${ft(d.depthFt)} ft`,
+        return [cell(<button type="button" className="record-link">{x.customerName}</button>, `${x.number} · ${x.location}`), x.type === 'jacuzzi_system' ? `Jacuzzi system · ${d.seats}-seater` : `FRP · ${ft(d.lengthFt)} × ${ft(d.widthFt)} × ${ft(d.depthFt)} ft`,
           ...(field ? [] : [takenBy(x), x.referredBy || '—']),
           quote ? cell(quote.reference, `${inr(quote.total)}${quote.status === 'approved' && quote.remark ? ' · remark from the office' : ''}`) : <span className="muted">{x.status === 'returned' ? 'Change and resubmit' : 'Prepared, waiting for approval'}</span>,
           <StatusBadge map={REQ_STATUS} status={x.status}/>, x.visitDate ? day(x.visitDate) : '—'];
@@ -85,7 +86,7 @@ export function RequirementsPage({ ctx, search }) {
 function whatsappUrl(phone, name, quote) {
   const digits = String(phone || "").replace(/\D/g, "");
   const number = digits.length === 10 ? "91" + digits : digits;
-  const text = "Hello " + name + ", your Crystal Pools quotation " + quote.reference + " for your FRP swimming pool is ready. "
+  const text = "Hello " + name + ", your Crystal Pools quotation " + quote.reference + " for your " + (quote.proposal?.product === "jacuzzi" ? "massage bath tub system" : "FRP swimming pool") + " is ready. "
     + "Package price " + inr(quote.total) + " + GST, paid in three stages (50 / 40 / 10 %). Please reply if you would like to go ahead, or to change anything.";
   return "https://wa.me/" + number + "?text=" + encodeURIComponent(text);
 }
@@ -99,13 +100,13 @@ function RequirementSheet({ ctx, requirement: x, close, edit, openQuote }) {
   const editable = canRequire(state) && (!field || mine);
   const officePrices = latest && !field ? officeEdits(latest) : [];
   const fields = [['Phone', x.phone], ['Email', x.email], ['Site location', x.location], ['Site address', x.address], ['Visit date', x.visitDate && day(x.visitDate)],
-    ['Taken by', state.users.find(u => u.id === x.createdBy)?.name], ['Referred by', x.referredBy], ['Pool size', `${ft(d.lengthFt)} × ${ft(d.widthFt)} ft, ${ft(d.depthFt)} ft deep`],
-    ['Tile print', `${d.tileColour}, ${d.tileSizeIn} × ${d.tileSizeIn} in`],
-    ['Equipment', 'Set by the FRP quotation agent from the sales rules'],
+    ['Taken by', state.users.find(u => u.id === x.createdBy)?.name], ['Referred by', x.referredBy], ...(x.type === 'jacuzzi_system' ? [['System', `Jacuzzi system · ${d.seats}-seater`]] : [['Pool size', `${ft(d.lengthFt)} × ${ft(d.widthFt)} ft, ${ft(d.depthFt)} ft deep`]]),
+    ...(x.type === 'jacuzzi_system' ? [] : [['Tile print', `${d.tileColour}, ${d.tileSizeIn} × ${d.tileSizeIn} in`]]),
+    ...(x.type === 'jacuzzi_system' ? [] : [['Equipment', 'Set by the FRP quotation agent from the sales rules']]),
     ['Quotation', x.directQuote ? 'Direct: approved at once, with no approval step' : null],
     ['Optional upgrades', (d.upgrades || []).map(code => state.frp?.prices?.find(p => p.code === code)?.name || code).join(', ') || 'None'],
     ['Notes', d.notes], ['Office prices', officePrices.join(' · ')]].filter(([, v]) => v);
-  return <Sheet large title={x.customerName} eyebrow={`${x.number} · FRP POOL REQUIREMENT`} close={close}>
+  return <Sheet large title={x.customerName} eyebrow={`${x.number} · ${x.type === 'jacuzzi_system' ? 'JACUZZI SYSTEM' : 'FRP POOL'} REQUIREMENT`} close={close}>
     <div className="fp-sheet-status"><StatusBadge map={REQ_STATUS} status={x.status}/><span className="muted">Updated {dateTime(x.updatedAt)}</span></div>
     {x.status === 'returned' && <p className="fp-issue block"><Undo2 size={15}/><span><strong>Sent back:</strong> {x.returnNote}</span></p>}
     {latest?.status === 'approved' && latest.remark && <p className="fp-issue ok"><MessageSquare size={15}/><span><strong>Remark from the office:</strong> {latest.remark}</span></p>}
@@ -160,12 +161,16 @@ function RequirementForm({ ctx, requirement, close, onSaved }) {
     : { customerName: '', phone: '', email: '', location: '', address: '', visitDate: todayIso(), referredBy: '' });
   const [details, setDetails] = useState(() => requirement ? fromSaved(requirement.details) : blankDetails());
   const [preview, setPreview] = useState(null), [previewError, setPreviewError] = useState(''), [error, setError] = useState(''), [saving, setSaving] = useState(false);
+  const [type, setType] = useState(requirement?.type || 'frp_pool');
+  const jacuzzi = type === 'jacuzzi_system';
+  const [seats, setSeats] = useState(requirement?.details?.seats ? String(requirement.details.seats) : '');
+  const priceFor = n => (state.frp?.prices || []).find(p => p.code === `jacuzzi_${n}`)?.rate;
   const set = (k, v) => setValues(old => ({ ...old, [k]: v })), setD = (k, v) => setDetails(old => ({ ...old, [k]: v }));
   const upgrades = (state.frp?.prices || []).filter(p => p.grp === 'upgrade' && !['lion', 'dolphin', 'swan', 'sea_horse', 'robot_cleaner'].includes(p.code));
   const sized = details.lengthFt && details.widthFt && details.depthFt;
   // The live summary is the agent itself (preview_frp), run without saving.
   useEffect(() => {
-    if (!sized) { setPreview(null); setPreviewError(''); return; }
+    if (jacuzzi || !sized) { setPreview(null); setPreviewError(''); return; }
     let live = true;
     const timer = setTimeout(() => rpc('preview_frp', { p_details: toSnake(buildDetails(details)) })
       .then(result => { if (live) { setPreview(result); setPreviewError(''); } })
@@ -175,7 +180,7 @@ function RequirementForm({ ctx, requirement, close, onSaved }) {
   async function submit(e) {
     e.preventDefault(); setSaving(true); setError('');
     try {
-      const result = await rpc('submit_frp_requirement', { p_values: toSnake({ type: 'frp_pool', ...values, details: buildDetails(details) }), p_id: requirement?.id || null });
+      const result = await rpc('submit_frp_requirement', { p_values: toSnake({ type, ...values, details: jacuzzi ? { seats: Number(seats), notes: details.notes } : buildDetails(details) }), p_id: requirement?.id || null });
       await refresh();
       notify(`Requirement ${result.requirement.number} saved. Quotation ${result.quote.reference} is ready: open it to print or save as PDF.`);
       onSaved(result.requirement.id);
@@ -188,7 +193,7 @@ function RequirementForm({ ctx, requirement, close, onSaved }) {
   return <Sheet large title={requirement ? `Change ${requirement.number}` : 'New requirement'} eyebrow="AFTER A CUSTOMER VISIT" close={close}>
     <form onSubmit={submit} className="fp-form">
       <div className="form-grid">
-        <label className="wide">Requirement type<select value="frp_pool" onChange={() => {}} aria-label="Requirement type"><option value="frp_pool">FRP (fiberglass) pool</option></select></label>
+        <label className="wide">Category<select value={type} onChange={ev => setType(ev.target.value)} aria-label="Requirement type" disabled={!!requirement}><option value="frp_pool">FRP (fiberglass) pool</option><option value="jacuzzi_system">Jacuzzi system</option></select></label>
       </div>
       <h3 className="fp-form-title">Customer</h3>
       <div className="form-grid">
@@ -201,6 +206,10 @@ function RequirementForm({ ctx, requirement, close, onSaved }) {
         <label className="wide">Site address (optional)<input maxLength={500} value={values.address} onChange={ev => set('address', ev.target.value)}/></label>
       </div>
 
+      {jacuzzi ? <>
+        <h3 className="fp-form-title">Jacuzzi system</h3>
+        <div className="form-grid fp-three"><label>Number of seats<select required value={seats} onChange={ev => setSeats(ev.target.value)}><option value="">Choose</option>{[2, 4, 6, 8, 10].map(n => <option key={n} value={n}>{n} seats{priceFor(n) != null ? ` · ${inr(priceFor(n))}` : ''}</option>)}</select></label></div>
+      </> : <>
       <h3 className="fp-form-title">Main pool</h3>
       <div className="form-grid fp-three">
         <label>Length (ft, up to 40)<input required type="number" inputMode="decimal" min="6" max="40" step="0.1" value={details.lengthFt} onChange={ev => setD('lengthFt', ev.target.value)} placeholder="30"/></label>
@@ -248,10 +257,12 @@ function RequirementForm({ ctx, requirement, close, onSaved }) {
       <h3 className="fp-form-title">Other optional upgrades</h3>
       <div className="fp-check-grid">{upgrades.map(u => <label key={u.code} className="fp-check"><input type="checkbox" checked={details.upgrades.includes(u.code)}
         onChange={ev => setD('upgrades', ev.target.checked ? [...details.upgrades, u.code] : details.upgrades.filter(c => c !== u.code))}/>{u.name}</label>)}</div>
+      </>}
       <label className="spaced">Notes for the office (optional)<textarea rows={3} maxLength={2000} value={details.notes} onChange={ev => setD('notes', ev.target.value)} placeholder="Site access, budget, timeline, anything else the customer said"/></label>
       <div className="fp-preview" aria-live="polite">
         <div className="fp-preview-head"><Bot size={17}/><strong>What the FRP quotation agent will prepare</strong><span>Rules only · no AI credits</span></div>
-        {!sized ? <p className="muted">Enter the pool length, width and depth to see the sizes and equipment.</p>
+        {jacuzzi ? <p className="muted">{seats ? `The ${seats}-seater system is priced from the jacuzzi system price list: ${inr(priceFor(Number(seats)) ?? 0)} + GST.` : 'Choose the number of seats to see the price.'}</p>
+          : !sized ? <p className="muted">Enter the pool length, width and depth to see the sizes and equipment.</p>
           : previewError ? <p className="error-inline">{previewError}</p>
           : !preview ? <p className="muted">Calculating…</p>
           : <><div className="fp-preview-grid">
@@ -263,7 +274,7 @@ function RequirementForm({ ctx, requirement, close, onSaved }) {
             </div>{(preview.issues || []).map((i, n) => <p key={n} className={`fp-issue ${i.level}`}>{i.text}</p>)}</>}
       </div>
       {error && <p className="error-inline" role="alert">{error}</p>}
-      <div className="form-footer"><Button type="button" onClick={close}>Cancel</Button><Button type="submit" primary disabled={saving || integratedTooLong}>{saving ? 'Preparing quotation…' : requirement ? 'Save and prepare a new quotation' : 'Submit requirement'}</Button></div>
+      <div className="form-footer"><Button type="button" onClick={close}>Cancel</Button><Button type="submit" primary disabled={saving || integratedTooLong || (jacuzzi && !seats)}>{saving ? 'Preparing quotation…' : requirement ? 'Save and prepare a new quotation' : 'Submit requirement'}</Button></div>
     </form>
   </Sheet>;
 }
@@ -278,14 +289,23 @@ export function FrpQuotesTab({ ctx, search }) {
   return <>
     <div className="info-strip"><Bot size={20}/><div><strong>Prepared by the FRP quotation agent.</strong><span>Each proposal is built from a requirement form and the FRP price list, with rules only, so no AI credits are used. Approve it to date it and print it for the customer.</span></div>
       <label className="check-filter"><input type="checkbox" checked={all} onChange={ev => setAll(ev.target.checked)}/>Show earlier versions</label></div>
-    <DataTable head={['Proposal', 'Pool', 'Package price', 'Status', 'Prepared']} rows={rows} onRow={x => setOpenId(x.id)}
+    <DataTable head={['Proposal', 'Pool or system', 'Package price', 'Status', 'Prepared']} rows={rows} onRow={x => setOpenId(x.id)}
       empty={quotes.length ? ['No proposals match.', 'Change the search.'] : ['No FRP proposals yet.', 'They appear here as soon as a requirement form is submitted.']}
-      render={x => [cell(<button type="button" className="record-link">{x.proposal.customer.name}</button>, `${x.reference}${x.version > 1 ? ` · v${x.version}` : ''}`), `${sizeOf(x.proposal.pool)} · ${x.proposal.customer.location}`,
+      render={x => [cell(<button type="button" className="record-link">{x.proposal.customer.name}</button>, `${x.reference}${x.version > 1 ? ` · v${x.version}` : ''}`), `${systemLabel(x.proposal)} · ${x.proposal.customer.location}`,
         <>{inr(x.total)}{x.specialPrice != null ? <small>special price</small> : officeEdits(x).length ? <small>office prices</small> : null}</>, <StatusBadge map={QUOTE_STATUS} status={x.status}/>, date(x.createdAt)]}/>
     {current && <FrpQuoteSheet ctx={ctx} quote={current} close={() => setOpenId(null)} open={setViewing} show={setOpenId}/>}
     {viewing && <ProposalViewer quote={viewing} close={() => setViewing(null)} onEdit={() => { const req = (state.records.frpRequirement || []).find(x => x.id === viewing.requirementId); setViewing(null); if (req) setEditingReq(req); }}/>}
     {editingReq && <RequirementForm ctx={ctx} requirement={editingReq} close={() => setEditingReq(null)} onSaved={() => setEditingReq(null)}/>}
   </>;
+}
+
+function JacuzziSteps({ quote }) {
+  const p = quote.proposal, t = p.terms;
+  return <ol className="fp-steps">
+    <li><strong>Read the requirement</strong><span>{p.requirementNumber} from {p.preparedBy?.name || 'staff'}: a {p.system.seats}-seater jacuzzi system.</span></li>
+    <li><strong>Priced it from the price list</strong><span>The {p.system.seats}-seater price is {rupees(quote.subtotal)}{quote.lines?.[0]?.edited ? ' (office price)' : ''}, rounded to {inr(quote.total)} + GST.{quote.specialPrice != null ? ` Special price ${inr(quote.specialPrice)}: ${quote.specialReason}.` : ''}</span></li>
+    <li><strong>Drafted the quotation</strong><span>{quote.reference}, valid {t.validityDays} days, paid in {quote.payments.map(s => `${s.percent}%`).join(' / ')} stages.</span></li>
+  </ol>;
 }
 
 function AgentSteps({ quote }) {
@@ -384,13 +404,13 @@ function FrpQuoteSheet({ ctx, quote: x, close, open, show }) {
     direct ? `${x.reference} approved and dated today.` : `${x.reference} approved and sent to ${siteName}.`);
   const startSend = () => { setRemark(old => old || defaultRemark(prev, x)); setMode('send'); };
 
-  const fields = [['Customer', `${p.customer.name} · ${p.customer.phone}`], ['Site', [p.customer.location, p.customer.address].filter(Boolean).join(' · ')], ['Pool', `${sizeOf(p.pool)} × ${ft(p.pool.depthFt)} ft · ${num(p.pool.areaSqft)} sq ft · ${num(p.pool.volumeL)} L`],
+  const fields = [['Customer', `${p.customer.name} · ${p.customer.phone}`], ['Site', [p.customer.location, p.customer.address].filter(Boolean).join(' · ')], ...(p.product === 'jacuzzi' ? [['System', `${p.system.name} · ${p.system.included.join(', ')}`]] : [['Pool', `${sizeOf(p.pool)} × ${ft(p.pool.depthFt)} ft · ${num(p.pool.areaSqft)} sq ft · ${num(p.pool.volumeL)} L`]]),
     ['Package price', `${inr(x.total)} + GST${x.specialPrice != null ? ' (special price)' : ''}`], [x.status === 'approved' ? 'Valid till' : 'Prepared', x.status === 'approved' ? day(x.validTill) : dateTime(x.createdAt)],
     ['Requirement', `${p.requirementNumber} · taken by ${p.preparedBy?.name || '—'}`], req?.referredBy && ['Referred by', req.referredBy],
     x.approvedBy && [direct ? 'Approved' : 'Approved and sent', `${state.users.find(u => u.id === x.approvedBy)?.name || '—'} · ${dateTime(x.approvedAt)}`],
     x.remark && ['Remark sent', x.remark],
     p.discount > 0 && ['Discount', `${inr(p.discount)} off the package price`]].filter(Boolean);
-  return <Sheet large title={x.reference} eyebrow={`FRP PROPOSAL · V${x.version}`} close={close}>
+  return <Sheet large title={x.reference} eyebrow={`${p.product === 'jacuzzi' ? 'JACUZZI SYSTEM' : 'FRP PROPOSAL'} · V${x.version}`} close={close}>
     <div className="fp-sheet-status"><StatusBadge map={QUOTE_STATUS} status={x.status}/><span className="muted">{x.name}</span></div>
     <div className="record-details">{fields.map(([k, v]) => <div className={`detail-field ${k === 'Remark sent' ? 'wide' : ''}`} key={k}><label>{k}</label><p>{v}</p></div>)}</div>
     {(x.issues || []).map((i, n) => <p key={n} className={`fp-issue ${i.level}`}>{i.text}</p>)}
@@ -445,7 +465,7 @@ function FrpQuoteSheet({ ctx, quote: x, close, open, show }) {
       <Button primary disabled={working} onClick={() => go(() => rpc('review_frp_quote', { p_quote: x.id, p_decision: 'returned', p_note: note }), 'Sent back to the person who took the requirement.')}>Send back</Button></div>}
     {error && <p className="error-inline" role="alert">{error}</p>}
     <h3 className="section-heading">What the agent did</h3>
-    <AgentSteps quote={x}/>
+    {p.product === 'jacuzzi' ? <JacuzziSteps quote={x}/> : <AgentSteps quote={x}/>}
     {x.lines && <><h3 className="section-heading">Price build-up (internal)</h3>
       <div className="fp-lines"><table><thead><tr><th>Item</th><th>Qty</th><th>Rate</th><th>Amount</th></tr></thead><tbody>
         {x.lines.map(l => <tr key={l.code}><td>{l.name}{l.edited && <small>Office price · list {l.listRate == null ? '—' : rupees(l.listRate)}</small>}</td><td>{num(l.qty)} {l.unit}</td><td>{l.rate == null ? '—' : rupees(l.rate)}</td><td>{rupees(l.amount)}</td></tr>)}
@@ -483,6 +503,7 @@ export function FrpPriceSettings({ ctx }) {
     {cfg.pricesConfirmedAt ? <p className="fp-issue ok"><CheckCircle2 size={15}/>Confirmed by {who || 'staff'} on {dateTime(cfg.pricesConfirmedAt)}.</p>
       : <p className="fp-issue warn">Not confirmed yet. The defaults come from your quotations to Mr Vishal Lakhani and Mr Nikhil Kulkarni, and some are estimates. Proposals can't be approved until you check them and save.</p>}
     <div className="fp-lines"><table><thead><tr><th>Included in the package</th><th>Unit</th><th>Rate (₹)</th></tr></thead><tbody>{(frp.prices || []).filter(p => p.grp === 'package').map(row)}</tbody></table></div>
+    <div className="fp-lines"><table><thead><tr><th>Jacuzzi system by seats (before GST)</th><th>Unit</th><th>Rate (₹)</th></tr></thead><tbody>{(frp.prices || []).filter(p => p.grp === 'jacuzzi').map(row)}</tbody></table></div>
     <div className="fp-lines"><table><thead><tr><th>Optional upgrades (blank shows “Price on request”)</th><th>Unit</th><th>Rate (₹)</th></tr></thead><tbody>{(frp.prices || []).filter(p => p.grp === 'upgrade').map(row)}</tbody></table></div>
     <h3 className="fp-form-title">Proposal terms</h3>
     <div className="form-grid fp-three">
@@ -577,10 +598,58 @@ function includedCards(p) {
 
 const fileName = (quote) => {
   const p = quote.proposal;
-  return `Quotation_${p.customer.name}_${p.customer.location}_FRP_${ft(p.pool.lengthFt)}x${ft(p.pool.widthFt)}_Proposal`.replace(/[^A-Za-z0-9.]+/g, '_').replace(/_+/g, '_');
+  const what = p.product === 'jacuzzi' ? `Massage-bath-tub_${p.system.seats}-seater` : `FRP_${ft(p.pool.lengthFt)}x${ft(p.pool.widthFt)}`;
+  return `Quotation_${p.customer.name}_${p.customer.location}_${what}_Proposal`.replace(/[^A-Za-z0-9.]+/g, '_').replace(/_+/g, '_');
 };
 
+// The jacuzzi system quotation: two A4 pages in the same style, with the handbook's terms.
+// The customer sees "massage bath tub system", as the handbook asks (never the brand name in writing).
+function JacuzziDocument({ quote }) {
+  const p = quote.proposal, t = p.terms, c = t.company, s = p.system, pay = quote.payments, draft = quote.status !== 'approved';
+  const Foot = ({ n }) => <footer className="fp-foot"><div><span>{c.name} · {c.address}</span><strong>Call {c.phone} · {c.email}</strong></div><span>Ref {quote.reference} · Page {n} of 2</span></footer>;
+  const Head = ({ title, sub }) => <header className="fp-head"><span className="fp-logo"><img src={logoUrl} alt="Crystal Pools"/></span><div><h2>{title}</h2><p>{sub}</p></div><aside><b>MASSAGE BATH TUB SYSTEM</b><span>Prepared for {p.customer.name} · {p.customer.location}</span></aside></header>;
+  const Draft = () => draft ? <div className="fp-draft">DRAFT · NOT YET APPROVED</div> : null;
+  return <div className="fp-doc">
+    <section className="fp-page fp-cover">
+      <div className="fp-hero"/>
+      <div className="fp-cover-top"><span className="fp-logo big"><img src={logoUrl} alt="Crystal Pools"/></span>
+        <div className="fp-brand"><strong>CRYSTAL POOLS</strong><span>Committed to excellence — {c.years} years, {c.clients} happy clients</span></div></div>
+      <span className="fp-pill">MASSAGE BATH TUB SYSTEM PROPOSAL</span>
+      <h1 className="fp-title">A {s.seats}-seater massage bath tub system,<br/><em>supplied and installed for you.</em></h1>
+      <div className="fp-card-info">
+        <div><small>PREPARED FOR</small><strong>{p.customer.name}</strong><span>{p.customer.location}</span></div>
+        <div><small>DATE</small><strong>{day(quote.quoteDate)}</strong></div>
+        <div><small>VALID TILL</small><strong>{day(quote.validTill)}</strong><span>{t.validityDays} days</span></div>
+        <div><small>REFERENCE</small><strong className="fp-ref">{quote.reference}</strong></div>
+      </div>
+      <div className="fp-package">
+        <div><small>YOUR PACKAGE PRICE</small><strong>{inr(quote.total)}<em> + GST</em></strong><p>{s.name}, installed by our team. Transport is extra.</p></div>
+        <aside><small>PAY IN {pay.length} STAGES</small>{pay.map((x, i) => <div key={i}><b>{x.percent}%</b><span>{['with the order', 'before delivery', 'against installation'][i]}</span></div>)}</aside>
+      </div>
+      <Foot n={1}/><Draft/>
+    </section>
+
+    <section className="fp-page">
+      <Head title="Your system" sub="What is included, the warranty and the terms"/>
+      <h3 className="fp-h">What is included</h3>
+      <ul className="fp-know-list">{s.included.map(item => <li key={item}>{upper(item)}</li>)}</ul>
+      {s.notes && <p className="fp-hsub">Notes: {s.notes}</p>}
+      <div className="fp-promise"><div><small>WARRANTY</small><span>{s.warranty}</span></div>
+        <div><strong>{s.leadTimeDays} days</strong><span>Lead time from order, depending on stock</span></div></div>
+      <div className="fp-know">
+        <div className="blue"><b>Included in your price</b><ul><li>The {s.seats}-seater system listed above</li><li>Installation by our team</li></ul></div>
+        <div className="yellow"><b>Arranged by you</b><ul><li>Plumbing connections to the tub</li><li>Electrical connection: a dedicated, earthed point with an RCCB, done by a licensed electrician</li></ul></div>
+        <div className="navy"><b>Charged extra</b><ul><li>GST at 18% on the package price</li><li>Transport from our factory</li></ul></div>
+      </div>
+      <div className="fp-terms"><small>IMPORTANT TERMS</small><p>This quotation is valid for <b>{t.validityDays} days</b> (until {fullDay(quote.validTill)}). Payment: {pay.map(x => `${x.percent}%`).join(', ')} as above, plus GST. Quoted prices are for the scope described in this document.</p></div>
+      <p className="fp-regards">Thanks and regards, for {c.name}</p>
+      <Foot n={2}/><Draft/>
+    </section>
+  </div>;
+}
+
 export function ProposalDocument({ quote }) {
+  if (quote.proposal?.product === 'jacuzzi') return <JacuzziDocument quote={quote}/>;
   const p = quote.proposal, t = p.terms, c = t.company, pool = p.pool, e = p.equipment, w = t.warranty, pay = quote.payments;
   const [, brand = c.name, suffix = ''] = c.name.match(/^(.*?)\s*(\(.*)$/) || [];
   const signOff = c.name.toUpperCase().replace(/[().]/g, '').replace(/\s+/g, ' ');
