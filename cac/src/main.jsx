@@ -7,6 +7,7 @@ import { ArrowDownToLine, ArrowRight, Check, CheckCircle2, CircleHelp, Clipboard
 import { configured, supabase, rpc, signIn, signOut, loadState, sendPasswordReset, changePassword, openedFromRecoveryLink, markActive, idleExpired, downloadBackup, uploadDrawing, drawingUrl, toSnake } from './api.js';
 import { dateTime, nice, Badge, Button, Sheet, DataTable, cell } from './ui.jsx';
 import { RequirementsPage, FrpQuotesTab, FrpPriceSettings } from './frp.jsx';
+import logoUrl from './assets/frp/logo.png';
 import './styles.css';
 
 // Field staff (customer visits) see only their requirement forms.
@@ -81,7 +82,7 @@ function App() {
   return <div className="app-shell">
     {mobile && <button className="sidebar-scrim" onClick={() => setMobile(false)} aria-label="Close navigation"/>}
     <aside className={`sidebar ${mobile ? 'open' : ''}`}>
-      <a className="brand" href="#" onClick={e => { e.preventDefault(); navigate(NAV[0][0]); }}><span className="brand-mark"><Waves size={27}/></span><span>crystal pools<small>WORKSPACE</small></span></a>
+      <a className="brand" href="#" onClick={e => { e.preventDefault(); navigate(NAV[0][0]); }}><span className="brand-mark"><img src={logoUrl} alt="Crystal Pools" style={{ height: 40, width: 'auto', display: 'block' }}/></span><span>crystal pools<small>WORKSPACE</small></span></a>
       <nav>{NAV.map(([key, Icon, label]) => <button key={key} className={page === key ? 'active' : ''} onClick={() => navigate(key)}><Icon size={18}/>{label}</button>)}</nav>
       <div className="sidebar-bottom"><nav><button onClick={() => navigate('settings')} className={page === 'settings' ? 'active' : ''}><Settings2 size={17}/>Settings</button></nav>
         <div className="profile"><span className="avatar">{state.user.name.slice(0, 2).toUpperCase()}</span><span>{state.user.name}<small>{nice(state.user.role)}</small></span>

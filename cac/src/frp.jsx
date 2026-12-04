@@ -81,13 +81,15 @@ export function RequirementsPage({ ctx, search }) {
   </>;
 }
 
-function whatsappLink(x, quote) {
-  const digits = String(x.phone || "").replace(/\D/g, "");
+// WhatsApp chat with the customer. The PDF itself is attached in WhatsApp after saving it.
+function whatsappUrl(phone, name, quote) {
+  const digits = String(phone || "").replace(/\D/g, "");
   const number = digits.length === 10 ? "91" + digits : digits;
-  const text = "Hello " + x.customerName + ", your Crystal Pools quotation " + quote.reference + " for your FRP swimming pool is ready. "
+  const text = "Hello " + name + ", your Crystal Pools quotation " + quote.reference + " for your FRP swimming pool is ready. "
     + "Package price " + inr(quote.total) + " + GST, paid in three stages (50 / 40 / 10 %). Please reply if you would like to go ahead, or to change anything.";
   return "https://wa.me/" + number + "?text=" + encodeURIComponent(text);
 }
+function whatsappLink(x, quote) { return whatsappUrl(x.phone, x.customerName, quote); }
 
 function RequirementSheet({ ctx, requirement: x, close, edit, openQuote }) {
   const { state } = ctx, field = isField(state), d = x.details;
@@ -674,6 +676,7 @@ export function ProposalDocument({ quote }) {
 
 export function ProposalViewer({ quote, close, onEdit }) {
   const [zoom, setZoom] = useState(1), ref = useRef(null);
+  const customerPhone = quote.proposal?.customer?.phone;
   useLayoutEffect(() => { const fit = () => setZoom(Math.min(1, (window.innerWidth - 24) / 820)); fit(); window.addEventListener('resize', fit); return () => window.removeEventListener('resize', fit); }, []);
   useEffect(() => {
     document.body.classList.add('fp-open');
@@ -689,7 +692,7 @@ export function ProposalViewer({ quote, close, onEdit }) {
   };
   return createPortal(<div className="fp-viewer" role="dialog" aria-modal="true" aria-label={`Proposal ${quote.reference}`} tabIndex={-1} ref={ref}>
     <div className="fp-toolbar"><div><strong>{quote.reference}</strong><span>{quote.status === 'approved' ? `Approved · valid till ${day(quote.validTill)}` : 'Draft: approve it before sending it to the customer'}</span></div>
-      <Button primary onClick={print}><Printer size={15}/>Print / save PDF</Button>{onEdit && <Button onClick={onEdit}><Pencil size={15}/>Edit PDF</Button>}<Button onClick={close} aria-label="Close proposal" style={{ color: "#000", background: "#fff" }}><X size={15}/>Close</Button></div>
+      <Button primary onClick={print}><Printer size={15}/>Print / save PDF</Button>{onEdit && <Button onClick={onEdit} style={{ color: "#000" }}><Pencil size={15}/>Edit PDF</Button>}{customerPhone && <Button onClick={() => window.open(whatsappUrl(customerPhone, quote.proposal?.customer?.name, quote), "_blank", "noopener")}><Send size={15}/>Share on WhatsApp</Button>}<Button onClick={close} aria-label="Close proposal" style={{ color: "#000", background: "#fff" }}><X size={15}/>Close</Button></div>
     <div className="fp-stage" style={{ '--fp-zoom': zoom }}><ProposalDocument quote={quote}/></div>
   </div>, document.body);
 }
