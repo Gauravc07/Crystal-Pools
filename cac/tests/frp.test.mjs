@@ -360,7 +360,7 @@ test('kids pool, sit out, steps, the 50,000 litre rule and V numbering', async t
   assert.equal(base.quote.proposal.equipment.hose_m, 9);
 
   // Sit out (default 18 × 18 in = 2.25 sq ft) and steps (1 × 1 ft each) take area off the shell
-  const sit = await ctx.rpc('sales', 'submit_frp_requirement', { p_values: withDetails({ sit_out: { enabled: true, side: 'Left', length_in: 18, width_in: 18 } }) });
+  const sit = await ctx.rpc('sales', 'submit_frp_requirement', { p_values: withDetails({ sit_out: { enabled: true, side: 'West', length_in: 18, width_in: 18 } }) });
   assert.equal(shell(sit.quote), 729600 - 2250);
   const steps = await ctx.rpc('sales', 'submit_frp_requirement', { p_values: withDetails({ steps: 3 }) });
   assert.equal(shell(steps.quote), 729600 - 3000);
@@ -387,7 +387,7 @@ test('kids pool, sit out, steps, the 50,000 litre rule and V numbering', async t
   assert.ok(big.quote.lines.some(l => l.code === 'filtration_650' && l.amount === 165000));
 
   // Water descents and a fountain are recorded and listed as upgrades
-  const extras = await ctx.rpc('sales', 'submit_frp_requirement', { p_values: withDetails({ water_descents: 2, fountain: 'lion', robot_cleaner: true, special: ['Jacuzzi 4-seater'] }) });
+  const extras = await ctx.rpc('sales', 'submit_frp_requirement', { p_values: withDetails({ water_descents: 2, water_descent_ft: 3, fountain: 'lion', robot_cleaner: true, special: ['Jacuzzi 4-seater'] }) });
   assert.equal(extras.quote.proposal.equipment.water_descents, 2);
   assert.ok(extras.quote.proposal.upgrades.some(u => u.code === 'lion') && extras.quote.proposal.upgrades.some(u => u.code === 'robot_cleaner'));
   await assert.rejects(ctx.rpc('sales', 'submit_frp_requirement', { p_values: withDetails({ water_descents: 5 }) }), /between 0 and 4/);
@@ -403,9 +403,9 @@ test('integrated kids pool: main length is kept, the 40 ft total is the cap, kid
   const kids = { enabled: true, type: 'integrated', length_ft: 5, width_ft: 10, height_ft: 3, colour: 'Aqua' };
   const r = await ctx.rpc('sales', 'submit_frp_requirement', { p_values: withDetails({ length_ft: 35, width_ft: 12, depth_ft: 4.5, upgrades: [], kids }) });
   assert.deepEqual([r.quote.proposal.pool.length_ft, r.quote.proposal.pool.width_ft, r.quote.proposal.pool.depth_ft], [35, 12, 4.5]);
-  // Shell = main walls and floor (35×12 + 2×47×4.5 = 843) + kids walls and floor (5×10 + 2×15×3 = 140) = 983 sq ft
-  assert.equal(r.quote.proposal.pool.area_sqft, 983);
-  assert.equal(r.quote.lines.find(l => l.code === 'shell').amount, 983000);
+  // Shell = main walls and floor (35×12 + 2×47×4.5 = 843) + kids walls and floor (kids width is the main 12 ft: 5×12 + 2×17×3 = 162) = 1005 sq ft
+  assert.equal(r.quote.proposal.pool.area_sqft, 1005);
+  assert.equal(r.quote.lines.find(l => l.code === 'shell').amount, 1005000);
   assert.equal(r.quote.proposal.equipment.lights, 6);    // total 40 ft ÷ 8 → 5, plus one for the kids pool
   assert.equal(r.quote.proposal.equipment.skimmers, 1);  // integrated: still one skimmer and drain
   // Over 40 ft in total is refused, the main length on its own is not changed.

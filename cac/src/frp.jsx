@@ -114,7 +114,7 @@ function mixComposition(st) {
 function stylingArea(d) {
   const L = Number(d.lengthFt) || 0, B = Number(d.breadthFt) || 0, H = Number(d.heightFt) || 0, app = d.work === 'application';
   const area = Math.round((app ? L * B + 2 * (L + B) * H : L * B) * 100) / 100;
-  return { area, billable: app ? Math.round(area * 110) / 100 : area, app };
+  return { area, billable: Math.round(area * 110) / 100, app };   // the 10% extra is on the tile supply
 }
 function stylingReady(st) {
   const L = Number(st.lengthFt), B = Number(st.breadthFt);
@@ -146,7 +146,7 @@ function stylingSheetFields(d) {
   const a = stylingArea(d);
   return [['Tiling', `${d.work === 'application' ? 'Tiling application' : 'Tiling supply'} · ${seriesLabel(d.series)}`],
     ['Size', `${ft(d.lengthFt)} × ${ft(d.breadthFt)}${a.app ? ` × ${ft(d.heightFt)}` : ''} ft`],
-    ['Area', `${num(a.area)} sq ft${a.app ? ` · ${num(a.billable)} sq ft with 10% extra` : ''}`],
+    ['Area', `${num(a.area)} sq ft · ${num(a.billable)} sq ft tile charged with 10% extra`],
     ['Finish', stylingFinishText(d)], d.imagePath && ['Image', 'Attached']].filter(Boolean);
 }
 function stylingQuoteFields(p) {
@@ -172,7 +172,7 @@ const TILES = {
 };
 const TILE_COLOURS = Object.keys(TILES);
 // The five upgrades on the Mr Nilesh Shukla proposal are offered by default.
-const DEFAULT_UPGRADES = ['water_descent_4ft', 'heat_pump', 'lion', 'dolphin', 'jacuzzi'];
+const DEFAULT_UPGRADES = ['water_descent_4ft', 'heat_pump', 'lion', 'dolphin'];
 
 // ── Equipment (Minder list × 2) and consultancy (custom price) ──
 // Equipment is priced at twice the Minder price. The price for consultancy is entered by the user.
@@ -372,8 +372,8 @@ const str = v => (v == null ? '' : String(v));
 const blankDetails = () => ({
   lengthFt: '', widthFt: '', depthFt: '4.5', tileColour: 'Dark blue', tileSizeIn: '2',
   kidsEnabled: false, kidsType: 'integrated', kidsLengthFt: '', kidsWidthFt: '', kidsHeightFt: '', kidsColour: 'Dark blue',
-  sitOutEnabled: false, sitOutSide: 'Left', sitOutLengthIn: '18', sitOutWidthIn: '18',
-  steps: '0', waterDescents: '0', special: [], robotCleaner: false, fountain: 'none',
+  sitOutEnabled: false, sitOutSide: 'West', sitOutLengthIn: '18', sitOutWidthIn: '18', sitOutHeightIn: '18',
+  steps: '0', waterDescents: '0', waterDescentFt: '1', special: [], robotCleaner: false, fountain: 'none', jacuzziSeats: 'none',
   upgrades: [...DEFAULT_UPGRADES], notes: '',
 });
 // Saved details (camel case from the server) back into the form
@@ -383,17 +383,17 @@ const fromSaved = d => ({
   tileColour: d.tileColour || 'Dark blue', tileSizeIn: str(d.tileSizeIn ?? '2'),
   kidsEnabled: !!d.kids?.type, kidsType: d.kids?.type || 'integrated', kidsLengthFt: str(d.kids?.lengthFt), kidsWidthFt: str(d.kids?.widthFt),
   kidsHeightFt: str(d.kids?.heightFt), kidsColour: d.kids?.colour || 'Dark blue',
-  sitOutEnabled: !!d.sitOut?.side, sitOutSide: d.sitOut?.side || 'Left', sitOutLengthIn: str(d.sitOut?.lengthIn ?? '18'), sitOutWidthIn: str(d.sitOut?.widthIn ?? '18'),
-  steps: str(d.steps ?? '0'), waterDescents: str(d.waterDescents ?? '0'), special: d.special || [], robotCleaner: !!d.robotCleaner,
-  fountain: d.fountain || 'none', upgrades: d.upgrades || [], notes: d.notes || '',
+  sitOutEnabled: !!d.sitOut?.side, sitOutSide: d.sitOut?.side || 'West', sitOutLengthIn: str(d.sitOut?.lengthIn ?? '18'), sitOutWidthIn: str(d.sitOut?.widthIn ?? '18'), sitOutHeightIn: str(d.sitOut?.heightIn ?? '18'),
+  steps: str(d.steps ?? '0'), waterDescents: str(d.waterDescents ?? '0'), waterDescentFt: str(d.waterDescentFt ?? '1'), special: d.special || [], robotCleaner: !!d.robotCleaner,
+  fountain: d.fountain || 'none', jacuzziSeats: str(d.jacuzziSeats ?? 'none'), upgrades: d.upgrades || [], notes: d.notes || '',
 });
 // The form state as the server expects it (sent in snake case)
 const buildDetails = d => ({
   lengthFt: d.lengthFt, widthFt: d.widthFt, depthFt: d.depthFt || null, tileColour: d.tileColour, tileSizeIn: d.tileSizeIn,
-  kids: d.kidsEnabled ? { enabled: true, type: d.kidsType, lengthFt: d.kidsLengthFt, widthFt: d.kidsWidthFt, heightFt: d.kidsHeightFt, colour: d.kidsColour } : { enabled: false },
-  sitOut: d.sitOutEnabled ? { enabled: true, side: d.sitOutSide, lengthIn: d.sitOutLengthIn || '18', widthIn: d.sitOutWidthIn || '18' } : { enabled: false },
-  steps: d.steps || '0', waterDescents: d.waterDescents || '0', special: d.special || [], robotCleaner: !!d.robotCleaner,
-  fountain: d.fountain || 'none', upgrades: d.upgrades || [], notes: d.notes || null,
+  kids: d.kidsEnabled ? { enabled: true, type: d.kidsType, lengthFt: d.kidsLengthFt, widthFt: d.widthFt, heightFt: d.kidsHeightFt, colour: d.kidsColour } : { enabled: false },
+  sitOut: d.sitOutEnabled ? { enabled: true, side: d.sitOutSide, lengthIn: d.sitOutLengthIn || '18', widthIn: d.sitOutWidthIn || '18', heightIn: d.sitOutHeightIn || '18' } : { enabled: false },
+  steps: d.steps || '0', waterDescents: d.waterDescents || '0', waterDescentFt: d.waterDescents !== '0' ? d.waterDescentFt : null, special: d.special || [], robotCleaner: !!d.robotCleaner,
+  fountain: d.fountain || 'none', jacuzziSeats: d.jacuzziSeats || 'none', upgrades: d.upgrades || [], notes: d.notes || null,
 });
 
 function RequirementForm({ ctx, requirement, close, onSaved }) {
@@ -446,7 +446,7 @@ function RequirementForm({ ctx, requirement, close, onSaved }) {
     : { lengthFt: '', breadthFt: '', brickBat: false });
   const setWpField = (k, v) => setWp(old => ({ ...old, [k]: v }));
   const set = (k, v) => setValues(old => ({ ...old, [k]: v })), setD = (k, v) => setDetails(old => ({ ...old, [k]: v }));
-  const upgrades = (state.frp?.prices || []).filter(p => p.grp === 'upgrade' && !['lion', 'dolphin', 'swan', 'sea_horse', 'robot_cleaner'].includes(p.code));
+  const upgrades = (state.frp?.prices || []).filter(p => p.grp === 'upgrade' && !['lion', 'dolphin', 'swan', 'sea_horse', 'robot_cleaner', 'jacuzzi'].includes(p.code));
   const sized = details.lengthFt && details.widthFt && details.depthFt;
   // The live summary is the agent itself (preview_frp), run without saving.
   useEffect(() => {
@@ -505,8 +505,8 @@ function RequirementForm({ ctx, requirement, close, onSaved }) {
   const stylingSummary = !sa.area ? <p className="muted">Enter the length and breadth{st.work === 'application' ? ' and the height' : ''} to see the area.</p>
     : <div className="fp-preview-grid">
         <div><small>Area</small><strong>{num(sa.area)} sq ft</strong></div>
-        {sa.app && <div><small>Charged area (10% extra)</small><strong>{num(sa.billable)} sq ft</strong></div>}
-        {!field && seriesRate != null && <div className="fp-preview-price"><small>From the styling price list</small><strong>{inr(Math.round(sa.billable * (Number(seriesRate) + (sa.app ? Number(appRate || 0) : 0)) / 10) * 10)} + GST, transport extra</strong></div>}
+        <div><small>Tile charged (10% extra)</small><strong>{num(sa.billable)} sq ft</strong></div>
+        {!field && seriesRate != null && <div className="fp-preview-price"><small>From the styling price list</small><strong>{inr(Math.round((sa.billable * Number(seriesRate) + (sa.app ? sa.area * Number(appRate || 0) : 0)) / 10) * 10)} + GST, transport extra</strong></div>}
       </div>;
   const wpArea = Number(wp.lengthFt) * Number(wp.breadthFt), wpBill = Math.round(wpArea * 105) / 100;
   const waterproofFields = <>
@@ -557,7 +557,7 @@ function RequirementForm({ ctx, requirement, close, onSaved }) {
         <label>Length (ft, up to 40)<input required type="number" inputMode="decimal" min="6" max="40" step="0.1" value={details.lengthFt} onChange={ev => setD('lengthFt', ev.target.value)} placeholder="30"/></label>
         <label>Width (ft)<input required type="number" inputMode="decimal" min="4" max="30" step="0.1" value={details.widthFt} onChange={ev => setD('widthFt', ev.target.value)} placeholder="12"/></label>
         <label>Depth (ft)<input type="number" inputMode="decimal" min="2.5" max="10" step="0.1" value={details.depthFt} onChange={ev => setD('depthFt', ev.target.value)} placeholder="4.5"/></label>
-        <label>Tile print colour<select value={details.tileColour} onChange={ev => setD('tileColour', ev.target.value)}>{colourOptions}</select></label>
+        <label>Tile print colour<select value={details.tileColour} onChange={ev => setDetails(old => ({ ...old, tileColour: ev.target.value, kidsColour: ev.target.value }))}>{colourOptions}</select></label>
         <label>Tile size<select value={details.tileSizeIn} onChange={ev => setD('tileSizeIn', ev.target.value)}><option value="2">2 × 2 in</option><option value="1">1 × 1 in</option></select></label>
         <div className="fp-swatch-cell"><Swatch colour={details.tileColour} size={46}/></div>
       </div>
@@ -569,8 +569,8 @@ function RequirementForm({ ctx, requirement, close, onSaved }) {
           <label>Kids pool is<select value={details.kidsType} onChange={ev => setD('kidsType', ev.target.value)}><option value="integrated">Integrated in the main pool</option><option value="separate">A separate kids pool</option></select></label>
           <label>Kids pool colour<select value={details.kidsColour} onChange={ev => setD('kidsColour', ev.target.value)}>{colourOptions}</select></label>
           <label>Kids length (ft{details.kidsType === 'separate' ? ', up to 40' : ''})<input type="number" min="2" max="40" step="0.1" value={details.kidsLengthFt} onChange={ev => setD('kidsLengthFt', ev.target.value)}/></label>
-          <label>Kids width (ft)<input type="number" min="2" max="30" step="0.1" value={details.kidsWidthFt} onChange={ev => setD('kidsWidthFt', ev.target.value)}/></label>
-          <label>Kids height (ft)<input type="number" min="1" max="6" step="0.1" value={details.kidsHeightFt} onChange={ev => setD('kidsHeightFt', ev.target.value)}/></label>
+          <label>Kids width (ft, same as the main pool)<input type="number" readOnly value={details.widthFt}/></label>
+          <label>Kids height (ft, up to the main pool depth)<input type="number" min="1" max={Number(details.depthFt) || 10} step="0.1" value={details.kidsHeightFt} onChange={ev => setD('kidsHeightFt', ev.target.value)}/></label>
         </>}
       </div>
       {details.kidsEnabled && details.kidsType === 'integrated' && <p className={`fp-issue ${integratedTooLong ? 'block' : 'ok'}`}>Main pool plus integrated kids pool length: {kidsSum || 0} ft (must not exceed 40 ft).</p>}
@@ -580,9 +580,10 @@ function RequirementForm({ ctx, requirement, close, onSaved }) {
       <div className="form-grid fp-three">
         <label>Sit out?<select value={details.sitOutEnabled ? 'yes' : 'no'} onChange={ev => setD('sitOutEnabled', ev.target.value === 'yes')}><option value="no">No</option><option value="yes">Yes</option></select></label>
         {details.sitOutEnabled && <>
-          <label>Side of the sit out<select value={details.sitOutSide} onChange={ev => setD('sitOutSide', ev.target.value)}>{['Left', 'Right', 'Front', 'Back'].map(s => <option key={s}>{s}</option>)}</select></label>
+          <label>Side of the sit out<select value={details.sitOutSide} onChange={ev => setD('sitOutSide', ev.target.value)}>{['North', 'South', 'East', 'West'].map(s => <option key={s}>{s}</option>)}</select></label>
           <label>Sit out length (in)<input type="number" min="6" max="72" value={details.sitOutLengthIn} onChange={ev => setD('sitOutLengthIn', ev.target.value)}/></label>
           <label>Sit out width (in)<input type="number" min="6" max="72" value={details.sitOutWidthIn} onChange={ev => setD('sitOutWidthIn', ev.target.value)}/></label>
+          <label>Sit out height (in)<input type="number" min="6" max="36" value={details.sitOutHeightIn} onChange={ev => setD('sitOutHeightIn', ev.target.value)}/></label>
         </>}
         <label>Number of steps (1 ft × 1 ft each)<input type="number" min="0" max="10" step="1" value={details.steps} onChange={ev => setD('steps', ev.target.value)}/></label>
       </div>
@@ -590,8 +591,10 @@ function RequirementForm({ ctx, requirement, close, onSaved }) {
       <h3 className="fp-form-title">Water, fountain and extras</h3>
       <div className="form-grid fp-three">
         <label>Water descents<select value={details.waterDescents} onChange={ev => setD('waterDescents', ev.target.value)}>{WATER_DESCENT_OPTIONS.map(n => <option key={n} value={n}>{n}</option>)}</select></label>
+        {details.waterDescents !== '0' && <label>Water descent height<select value={details.waterDescentFt} onChange={ev => setD('waterDescentFt', ev.target.value)}>{[1, 2, 3, 4, 5].map(n => <option key={n} value={String(n)}>{n} ft</option>)}</select></label>}
         <label>Fountain<select value={details.fountain} onChange={ev => setD('fountain', ev.target.value)}>{FOUNTAIN_OPTIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
         <label className="fp-check"><input type="checkbox" checked={details.robotCleaner} onChange={ev => setD('robotCleaner', ev.target.checked)}/>Robotic pool cleaner</label>
+        <label>Jacuzzi<select value={details.jacuzziSeats} onChange={ev => setD('jacuzziSeats', ev.target.value)}><option value="none">None</option>{[2, 4, 6, 8].map(n => <option key={n} value={String(n)}>{`${n}-seater${priceFor(n) != null ? ` · ${inr(priceFor(n))}` : ''}`}</option>)}</select></label>
       </div>
       <h3 className="fp-form-title">Special requirements</h3>
       <div className="fp-check-grid">{SPECIAL_OPTIONS.map(o => <label key={o} className="fp-check"><input type="checkbox" checked={details.special.includes(o)} onChange={ev => setD('special', ev.target.checked ? [...details.special, o] : details.special.filter(x => x !== o))}/>{o}</label>)}</div>

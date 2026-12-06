@@ -10,7 +10,7 @@ const ok = [{ colour: 'EL-31', percent: 50 }, { colour: 'EL-34', percent: 50 }];
 
 test('supply is area × the series rate: Elantra ₹70, Crystal Mosaic ₹125, Porcelain ₹150, Mural ₹200 per sq ft', async t => {
   const ctx = await setup(t);
-  const prices = { elantra: 5600, crystal: 10000, porcelain: 12000, mural: 16000 };
+  const prices = { elantra: 6160, crystal: 11000, porcelain: 13200, mural: 17600 };
   for (const [series, amount] of Object.entries(prices)) {
     const details = series === 'mural'
       ? { work: 'supply', length_ft: 10, breadth_ft: 8, series, image_path: 'a'.repeat(32) + '.png' }
@@ -18,10 +18,10 @@ test('supply is area × the series rate: Elantra ₹70, Crystal Mosaic ₹125, P
     if (series === 'mural') await ctx.db.query(`insert into storage.objects (bucket_id, name) values ('cac-styling-images', $1)`, ['a'.repeat(32) + '.png']);
     const { quote } = await ctx.rpc('sales', 'submit_frp_requirement', { p_values: styling(details) });
     assert.equal(quote.total, amount, series);
-    assert.deepEqual(quote.lines.map(l => [l.code, l.qty, l.amount]), [[`styling_${series}`, 80, amount]]);
+    assert.deepEqual(quote.lines.map(l => [l.code, l.qty, l.amount]), [[`styling_${series}`, 88, amount]]);
     assert.equal(quote.proposal.product, 'styling');
     assert.equal(quote.proposal.styling.areaSqft, 80);
-    assert.equal(quote.proposal.styling.extraPercent, 0);
+    assert.equal(quote.proposal.styling.extraPercent, 10);
     assert.ok(quote.reference.startsWith('ST/') && quote.reference.endsWith('-V1'));
     assert.equal(quote.status, 'approved');
   }
@@ -35,11 +35,11 @@ test('application: floor plus walls, with 10% extra, and ₹120 per sq ft added 
   assert.equal(elantra.quote.proposal.styling.areaSqft, 404);
   assert.equal(elantra.quote.proposal.styling.billableSqft, 444.4);
   assert.equal(elantra.quote.proposal.styling.extraPercent, 10);
-  assert.deepEqual(elantra.quote.lines.map(l => [l.code, l.rate, l.qty, l.amount]), [['styling_elantra', 70, 444.4, 31108], ['styling_application', 120, 444.4, 53328]]);
-  assert.equal(elantra.quote.total, 84440);   // ₹190 per sq ft on 444.4 sq ft, rounded to ₹10
+  assert.deepEqual(elantra.quote.lines.map(l => [l.code, l.rate, l.qty, l.amount]), [['styling_elantra', 70, 444.4, 31108], ['styling_application', 120, 404, 48480]]);
+  assert.equal(elantra.quote.total, 79590);   // tile ₹70 on 444.4 sq ft + application ₹120 on 404 sq ft, rounded to ₹10
 
-  assert.equal((await ctx.rpc('sales', 'submit_frp_requirement', { p_values: styling(app('crystal')) })).quote.total, 108880);
-  assert.equal((await ctx.rpc('sales', 'submit_frp_requirement', { p_values: styling(app('porcelain')) })).quote.total, 119990);   // 444.4 × ₹270
+  assert.equal((await ctx.rpc('sales', 'submit_frp_requirement', { p_values: styling(app('crystal')) })).quote.total, 104030);
+  assert.equal((await ctx.rpc('sales', 'submit_frp_requirement', { p_values: styling(app('porcelain')) })).quote.total, 115140);   // tile ₹150 on 444.4 + application ₹120 on 404
 });
 
 test('mural has no mix or colour; the image must be attached and uploaded', async t => {
@@ -52,14 +52,14 @@ test('mural has no mix or colour; the image must be attached and uploaded', asyn
   assert.equal(quote.proposal.styling.finish, null);
   assert.equal(quote.proposal.styling.mix, null);
   assert.equal(quote.proposal.styling.imagePath, 'c'.repeat(32) + '.jpg');
-  assert.equal(quote.total, 142210);   // 444.4 sq ft × (₹200 + ₹120), rounded to ₹10
+  assert.equal(quote.total, 137360);   // tile ₹200 on 444.4 + application ₹120 on 404
 });
 
 test('random mix: a catalogue blend, or a custom mix that adds up to exactly 100%', async t => {
   const ctx = await setup(t);
   const blend = await ctx.rpc('sales', 'submit_frp_requirement', { p_values: styling(mix('Blend-3301', [{ colour: 'EL-31', percent: 50 }, { colour: 'EL-32', percent: 30 }, { colour: 'EL-34', percent: 20 }])) });
   assert.equal(blend.quote.proposal.styling.mix.code, 'Blend-3301');
-  assert.equal(blend.quote.total, 5600);
+  assert.equal(blend.quote.total, 6160);
   const custom = await ctx.rpc('sales', 'submit_frp_requirement', { p_values: styling(mix('custom', [{ colour: 'Red', percent: 5 }, { colour: 'EL-31', percent: 95 }])) });
   assert.equal(custom.quote.proposal.styling.mix.composition.length, 2);
   await assert.rejects(ctx.rpc('sales', 'submit_frp_requirement', { p_values: styling(mix('custom', [{ colour: 'EL-31', percent: 50 }, { colour: 'EL-34', percent: 40 }])) }), /add up to 100%/);

@@ -1,0 +1,52 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { setup } from './helpers/db.mjs';
+
+const base = { length_ft: 30, width_ft: 12, depth_ft: 4.5, upgrades: [] };
+const frp = (details) => ({ type: 'frp_pool', customer_name: 'Mr Nilesh Shukla', phone: '98220 12345', location: 'Mahabaleshwar', visit_date: '2026-12-06', details: { ...base, ...details } });
+
+test('FRP: the jacuzzi price is added to the quotation (2, 4, 6 or 8 seats)', async t => {
+  const ctx = await setup(t);
+  const none = await ctx.rpc('sales', 'submit_frp_requirement', { p_values: frp({}) });
+  const j4 = await ctx.rpc('sales', 'submit_frp_requirement', { p_values: frp({ jacuzzi_seats: '4' }) });
+  assert.ok(j4.quote.lines.some(l => l.code === 'jacuzzi_4' && l.amount === 100000));
+  assert.equal(j4.quote.total, none.quote.total + 100000);
+  const j2 = await ctx.rpc('sales', 'submit_frp_requirement', { p_values: frp({ jacuzzi_seats: '2' }) });
+  assert.equal(j2.quote.total, none.quote.total + 50000);
+  await assert.rejects(ctx.rpc('sales', 'submit_frp_requirement', { p_values: frp({ jacuzzi_seats: '10' }) }), /2, 4, 6 or 8 seats/);
+});
+
+test('FRP: sit out is North, South, East or West, with length × width × height', async t => {
+  const ctx = await setup(t);
+  const r = await ctx.rpc('sales', 'submit_frp_requirement', { p_values: frp({ sit_out: { enabled: true, side: 'North', length_in: 24, width_in: 18, height_in: 16 } }) });
+  assert.deepEqual(r.requirement.details.sit_out, { side: 'North', length_in: 24, width_in: 18, height_in: 16 });
+  await assert.rejects(ctx.rpc('sales', 'submit_frp_requirement', { p_values: frp({ sit_out: { enabled: true, side: 'Left' } }) }), /North, South, East or West/);
+});
+
+test('FRP: kids pool width is the main pool width, and its height cannot be more than the main depth', async t => {
+  const ctx = await setup(t);
+  const kids = { enabled: true, type: 'separate', length_ft: 10, width_ft: 6, height_ft: 3, colour: 'Light blue' };
+  const r = await ctx.rpc('sales', 'submit_frp_requirement', { p_values: frp({ kids }) });
+  assert.equal(r.requirement.details.kids.width_ft, 12);   // the main pool's width, whatever was typed
+  await assert.rejects(ctx.rpc('sales', 'submit_frp_requirement', { p_values: frp({ kids: { ...kids, height_ft: 5 } }) }), /cannot be more than the main pool depth/);
+});
+
+test('FRP: water descents need a height of 1 to 5 ft and one extra pump', async t => {
+  const ctx = await setup(t);
+  await assert.rejects(ctx.rpc('sales', 'submit_frp_requirement', { p_values: frp({ water_descents: 1 }) }), /height, 1 to 5 ft/);
+  await assert.rejects(ctx.rpc('sales', 'submit_frp_requirement', { p_values: frp({ water_descents: 1, water_descent_ft: 6 }) }), /between 1 and 5/);
+  const r = await ctx.rpc('sales', 'submit_frp_requirement', { p_values: frp({ water_descents: 2, water_descent_ft: 4 }) });
+  assert.equal(r.quote.proposal.equipment.extra_pumps, 1);
+  assert.equal(r.quote.proposal.equipment.water_descent_ft, 4);
+  const none = await ctx.rpc('sales', 'submit_frp_requirement', { p_values: frp({}) });
+  assert.equal(none.quote.proposal.equipment.extra_pumps, 0);
+});
+
+test('tiling: the 10% extra is on the tile supply only; application is on the plain area', async t => {
+  const ctx = await setup(t);
+  const { quote } = await ctx.rpc('sales', 'submit_frp_requirement', { p_values: {
+    type: 'styling', customer_name: 'Mr Kiran Desai', phone: '98220 77777', location: 'Pune', visit_date: '2026-12-06',
+    details: { work: 'application', length_ft: 10, breadth_ft: 8, height_ft: 9, series: 'elantra', finish: 'plain', colour: 'Black' } } });
+  assert.deepEqual(quote.lines.map(l => [l.code, l.qty, l.amount]), [['styling_elantra', 444.4, 31108], ['styling_application', 404, 48480]]);
+  assert.equal(quote.total, 79590);
+});
