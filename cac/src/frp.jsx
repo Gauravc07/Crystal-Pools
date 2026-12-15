@@ -13,6 +13,7 @@ import filterUrl from './assets/frp/filter.webp';
 import pumpUrl from './assets/frp/pump.webp';
 import kitUrl from './assets/frp/test-kit.webp';
 import './frp.css';
+import PoolDrawings from './poolDrawing.jsx';
 
 // ── Formatting ─────────────────────────────────────────────────────────────
 export const inr = n => '₹' + Math.round(Number(n) || 0).toLocaleString('en-IN');
@@ -1074,6 +1075,7 @@ export function ProposalDocument({ quote }) {
         .map(([title, text, tag], i) => <li key={title}><i>{i + 1}</i><b>{title}</b><span>{text}</span><em>{tag}</em></li>)}</ol>
       <div className="fp-promise"><div><small>OUR WARRANTY PROMISE</small><span>On full payment, against manufacturing defect</span></div>
         {[[`${w.shell} yrs`, 'Leak-proof pool shell'], [`${w.filter} yrs`, 'Filter'], [`${w.pump} yr${w.pump === 1 ? '' : 's'}`, 'Pump, multiport valve']].map(([big, small]) => <div key={small}><strong>{big}</strong><span>{small}</span></div>)}</div>
+      <PoolDrawings p={p}/>
       <Foot n={3}/><Draft/>
     </section>
 

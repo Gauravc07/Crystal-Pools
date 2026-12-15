@@ -255,3 +255,37 @@ body.fp-open{overflow:hidden}
 /* Waterproofing quotation: its own colours (green) */
 .fp-doc.wp{--navy:#0f3b24;--blue:#2f7d4f;--sky:#eef7f1;--yellow:#e0b84a;--grey:#48604f}
 .fp-doc.wp .fp-hero{background:linear-gradient(180deg,#0f3b24 0%,#185a37 45%,#2f7d4f 85%,#3f9a63 100%)}
+
+/* Pool drawings (top view and side view) */
+.pd-wrap{display:grid;gap:16px;margin:10px 0}
+.pd-block{background:#fff;border:1px solid #d6e3ea;border-radius:12px;padding:12px}
+.pd-svg{width:100%;height:auto;display:block}
+.pd-coping{fill:#9aa7b1}
+.pd-water{fill:#7fd0ee;stroke:#0b2a5b;stroke-width:1}
+.pd-kids{fill:#bfe9f7;stroke:#0b2a5b;stroke-width:1.2}
+.pd-partition{stroke:#f5b700;stroke-width:4}
+.pd-step{stroke:#1b6fa8;stroke-width:1.5;fill:none}
+.pd-sitout{fill:#f3e7cc;stroke:#7a5c00;stroke-width:1.2}
+.pd-descent{fill:#1d6fb8}
+.pd-light{fill:#ffd34d;stroke:#7a5c00;stroke-width:.8}
+.pd-dim line{stroke:#48604f;stroke-width:1}
+.pd-dim text{fill:#48604f;font:15px system-ui,Arial,sans-serif}
+.pd-label,.pd-note{fill:#0b2a5b;font:15px system-ui,Arial,sans-serif}
+.pd-section{fill:#7fd0ee;stroke:#0b2a5b;stroke-width:2}
+.pd-water-line{stroke:#2d7dd2;stroke-dasharray:6 4;stroke-width:1.5}
+.pd-caption{font-size:13px;color:#48604f;margin:0}
+@media (max-width:760px){.pd-dim text,.pd-label,.pd-note{font-size:22px}}
+
+/* Side by side drawings on the pool-at-a-glance page: kept to about a quarter of the page */
+.pd-pair{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:12px 0}
+.pd-pair .pd-block{padding:6px 8px}
+.pd-pair .pd-svg{width:100%;height:auto}
+.pd-pair .pd-dim text,.pd-pair .pd-label,.pd-pair .pd-note{font-size:14px}
+/* Side by side drawings: fixed height so the pair stays about a quarter of the page */
+.pd-pair{margin:8px 0}
+.pd-pair .pd-svg{height:110px;width:100%}
+.pd-pair .pd-dim text,.pd-pair .pd-label,.pd-pair .pd-note{font-size:24px}
+.pd-pair .pd-block{padding:4px 6px}
+.pd-pair .pd-svg{height:86px}
+.pd-pair .pd-svg{height:130px}
+.pd-pair{margin:18px 0 0}
