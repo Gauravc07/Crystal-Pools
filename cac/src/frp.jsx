@@ -193,7 +193,7 @@ function SimpleSteps({ quote }) {
   const p = quote.proposal;
   return <ol className="fp-steps">
     <li><strong>Read the requirement</strong><span>{p.requirementNumber} from {p.preparedBy?.name || 'staff'}.</span></li>
-    <li><strong>Priced it</strong><span>{p.product === 'equipment' ? 'Each item at twice its Minder price, multiplied by the quantity.' : 'The consultancy price entered for this quotation.'} Total {inr(quote.total)} + GST.</span></li>
+    <li><strong>Priced it</strong><span>{p.product === 'equipment' ? 'Each item priced by its quantity.' : 'The consultancy price entered for this quotation.'} Total {inr(quote.total)} + GST.</span></li>
     <li><strong>Drafted the quotation</strong><span>{quote.reference}.</span></li>
   </ol>;
 }
@@ -364,7 +364,7 @@ function RequirementSheet({ ctx, requirement: x, close, edit, openQuote }) {
 
 // ── Requirement form ───────────────────────────────────────────────────────
 
-const SPECIAL_OPTIONS = ['Jacuzzi 2-seater', 'Jacuzzi 4-seater', 'Jacuzzi 6-seater', 'Jacuzzi 8-seater', 'Jacuzzi 10-seater', 'Extra lights'];
+const SPECIAL_OPTIONS = ['Extra lights'];   // jacuzzi sizes are chosen in the Jacuzzi drop-down
 const FOUNTAIN_OPTIONS = [['none', 'None'], ['lion', 'Singapore lion'], ['dolphin', 'Dolphin'], ['swan', 'Swan'], ['sea_horse', 'Sea horse']];
 const WATER_DESCENT_OPTIONS = ['0', '1', '2', '3', '4'];
 const str = v => (v == null ? '' : String(v));
@@ -506,7 +506,7 @@ function RequirementForm({ ctx, requirement, close, onSaved }) {
     : <div className="fp-preview-grid">
         <div><small>Area</small><strong>{num(sa.area)} sq ft</strong></div>
         <div><small>Tile charged (10% extra)</small><strong>{num(sa.billable)} sq ft</strong></div>
-        {!field && seriesRate != null && <div className="fp-preview-price"><small>From the styling price list</small><strong>{inr(Math.round((sa.billable * Number(seriesRate) + (sa.app ? sa.area * Number(appRate || 0) : 0)) / 10) * 10)} + GST, transport extra</strong></div>}
+        {!field && seriesRate != null && <div className="fp-preview-price"><small>From the tiling price list</small><strong>{inr(Math.round((sa.billable * Number(seriesRate) + (sa.app ? sa.area * Number(appRate || 0) : 0)) / 10) * 10)} + GST, transport extra</strong></div>}
       </div>;
   const wpArea = Number(wp.lengthFt) * Number(wp.breadthFt), wpBill = Math.round(wpArea * 105) / 100;
   const waterproofFields = <>
@@ -535,7 +535,7 @@ function RequirementForm({ ctx, requirement, close, onSaved }) {
   return <Sheet large title={requirement ? `Change ${requirement.number}` : 'New requirement'} eyebrow="AFTER A CUSTOMER VISIT" close={close}>
     <form onSubmit={submit} className="fp-form">
       <div className="form-grid">
-        <label className="wide">Category<select value={type} onChange={ev => setType(ev.target.value)} aria-label="Requirement type" disabled={!!requirement}><option value="frp_pool">FRP (fiberglass) pool</option><option value="jacuzzi_system">Jacuzzi system</option><option value="styling">Styling (tiling)</option><option value="waterproofing">Waterproofing</option><option value="equipment">Equipment (Minder list × 2)</option><option value="consultancy">Consultancy</option></select></label>
+        <label className="wide">Category<select value={type} onChange={ev => setType(ev.target.value)} aria-label="Requirement type" disabled={!!requirement}><option value="frp_pool">FRP (fiberglass) pool</option><option value="jacuzzi_system">Jacuzzi system</option><option value="styling">Tiling</option><option value="waterproofing">Waterproofing</option><option value="equipment">Equipment</option><option value="consultancy">Consultancy</option></select></label>
       </div>
       <h3 className="fp-form-title">Customer</h3>
       <div className="form-grid">
@@ -851,7 +851,7 @@ export function FrpPriceSettings({ ctx }) {
       : <p className="fp-issue warn">Not confirmed yet. The defaults come from your quotations to Mr Vishal Lakhani and Mr Nikhil Kulkarni, and some are estimates. Proposals can't be approved until you check them and save.</p>}
     <div className="fp-lines"><table><thead><tr><th>Included in the package</th><th>Unit</th><th>Rate (₹)</th></tr></thead><tbody>{(frp.prices || []).filter(p => p.grp === 'package').map(row)}</tbody></table></div>
     <div className="fp-lines"><table><thead><tr><th>Jacuzzi system by seats (before GST)</th><th>Unit</th><th>Rate (₹)</th></tr></thead><tbody>{(frp.prices || []).filter(p => p.grp === 'jacuzzi').map(row)}</tbody></table></div>
-    <div className="fp-lines"><table><thead><tr><th>Styling: tile series and tiling application (per sq ft, before GST)</th><th>Unit</th><th>Rate (₹)</th></tr></thead><tbody>{(frp.prices || []).filter(p => p.grp === 'styling').map(row)}</tbody></table></div>
+    <div className="fp-lines"><table><thead><tr><th>Tiling: tile series and application (per sq ft, before GST)</th><th>Unit</th><th>Rate (₹)</th></tr></thead><tbody>{(frp.prices || []).filter(p => p.grp === 'styling').map(row)}</tbody></table></div>
     <div className="fp-lines"><table><thead><tr><th>Waterproofing (per sq ft, before GST)</th><th>Unit</th><th>Rate (₹)</th></tr></thead><tbody>{(frp.prices || []).filter(p => p.grp === 'waterproofing').map(row)}</tbody></table></div>
     <div className="fp-lines"><table><thead><tr><th>Optional upgrades (blank shows “Price on request”)</th><th>Unit</th><th>Rate (₹)</th></tr></thead><tbody>{(frp.prices || []).filter(p => p.grp === 'upgrade').map(row)}</tbody></table></div>
     <h3 className="fp-form-title">Proposal terms</h3>
@@ -1156,7 +1156,7 @@ function StylingSteps({ quote }) {
   return <ol className="fp-steps">
     <li><strong>Read the requirement</strong><span>{p.requirementNumber} from {p.preparedBy?.name || 'staff'}: tiling {s.workName.toLowerCase()}, {s.seriesName}, {ft(s.lengthFt)} × {ft(s.breadthFt)}{s.heightFt ? ` × ${ft(s.heightFt)}` : ''} ft.</span></li>
     <li><strong>Calculated the area</strong><span>{num(s.areaSqft)} sq ft{s.extraPercent ? `, with 10% extra: ${num(s.billableSqft)} sq ft charged` : ''}.</span></li>
-    <li><strong>Priced it from the styling list</strong><span>{quote.lines.map(l => `${l.name} ${rupees(l.rate)} per sq ft`).join(' + ')}, rounded to {inr(quote.total)} + GST, transport extra.</span></li>
+    <li><strong>Priced it from the tiling list</strong><span>{quote.lines.map(l => `${l.name} ${rupees(l.rate)} per sq ft`).join(' + ')}, rounded to {inr(quote.total)} + GST, transport extra.</span></li>
     <li><strong>Drafted the quotation</strong><span>{quote.reference}, valid {p.terms.validityDays} days, paid in {quote.payments.map(x => `${x.percent}%`).join(' / ')} stages.</span></li>
   </ol>;
 }
