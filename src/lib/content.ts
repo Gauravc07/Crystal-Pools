@@ -12,6 +12,7 @@ export interface Project {
   description: string;
   cover_image: string | null;
   images: { path: string; alt: string }[];
+  created_at?: string;
 }
 
 export const POOL_TYPE_LABELS: Record<string, string> = {
@@ -26,7 +27,7 @@ function loadProjects() {
   projectsPromise ??= (async () => {
     const { data, error } = await supabase
       .from('projects')
-      .select('id, name, slug, location, pool_type, description, cover_image, images')
+      .select('id, name, slug, location, pool_type, description, cover_image, images, created_at')
       .order('sort_order')
       .order('created_at', { ascending: false });
     return error ? [] : (data as Project[]);

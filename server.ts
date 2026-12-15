@@ -59,9 +59,9 @@ async function startServer() {
     });
     app.use(express.static(distPath, { index: false, maxAge: "7d" }));
 
-    // Admin panel (built into dist/admin): every /admin route loads its app shell
-    const adminHtml = path.join(distPath, "admin", "index.html");
-    app.get(/^\/admin(\/.*)?$/, (req, res) => {
+    // Admin panel (built into dist/sarthak): every /sarthak route loads its app shell
+    const adminHtml = path.join(distPath, "sarthak", "index.html");
+    app.get(/^\/sarthak(\/.*)?$/, (req, res) => {
       res.set({ "X-Robots-Tag": "noindex, nofollow, noarchive", "Cache-Control": "no-cache" }).sendFile(adminHtml);
     });
 

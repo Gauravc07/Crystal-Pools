@@ -2,7 +2,7 @@ import { supabase } from './supabase';
 
 /**
  * Where the website's own images (/images/...) are loaded from. The built admin is served
- * from the website's domain (/admin), so they are same-origin; the admin dev server is not.
+ * from the website's domain (/sarthak), so they are same-origin; the admin dev server is not.
  */
 const SITE_ASSETS_URL = import.meta.env.DEV
   ? (import.meta.env.VITE_PUBLIC_SITE_URL || 'https://www.crystalpools.in').replace(/\/$/, '')

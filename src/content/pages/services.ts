@@ -1,3 +1,4 @@
+import { withBlocks } from '../blocks';
 import { IMAGES } from '../../config/images';
 import { seoSection } from '../types';
 import type { PageSchema } from '../types';
@@ -11,7 +12,7 @@ const ctaSection = (heading: string, text: string, button: string) => ({
   },
 } as const);
 
-export const turnkeyPage = {
+export const turnkeyPage = withBlocks({
   id: 'service-turnkey',
   label: 'Turnkey Projects',
   path: '/services/turnkey-projects',
@@ -80,9 +81,9 @@ export const turnkeyPage = {
       'Start Your Project',
     ),
   ],
-} satisfies PageSchema;
+}) satisfies PageSchema;
 
-export const waterFeaturesPage = {
+export const waterFeaturesPage = withBlocks({
   id: 'service-water-features',
   label: 'Waterfall & Fountain',
   path: '/services/waterfall-fountain',
@@ -146,9 +147,9 @@ export const waterFeaturesPage = {
       },
     },
   ],
-} satisfies PageSchema;
+}) satisfies PageSchema;
 
-export const poolTilesPage = {
+export const poolTilesPage = withBlocks({
   id: 'service-pool-tiles',
   label: 'Pool Tiles',
   path: '/services/pool-tiles',
@@ -216,9 +217,9 @@ export const poolTilesPage = {
       },
     },
   ],
-} satisfies PageSchema;
+}) satisfies PageSchema;
 
-export const renovationPage = {
+export const renovationPage = withBlocks({
   id: 'service-renovation',
   label: 'Renovation',
   path: '/services/renovation',
@@ -291,4 +292,4 @@ export const renovationPage = {
       },
     },
   ],
-} satisfies PageSchema;
+}) satisfies PageSchema;

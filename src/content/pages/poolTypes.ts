@@ -1,3 +1,4 @@
+import { withBlocks } from '../blocks';
 import { seoSection } from '../types';
 import type { PageSchema } from '../types';
 
@@ -12,7 +13,7 @@ interface PoolTypeDefaults {
 }
 
 function poolTypeSchema(d: PoolTypeDefaults) {
-  return {
+  const base = {
     id: d.id,
     label: d.label,
     path: d.path,
@@ -61,6 +62,8 @@ function poolTypeSchema(d: PoolTypeDefaults) {
       },
     ],
   } satisfies PageSchema;
+  // The readymade page has its own layout: it does not get the FAQ and content blocks.
+  return d.id === 'readymade-pools' ? base : withBlocks(base);
 }
 
 export type PoolTypeSchema = ReturnType<typeof poolTypeSchema>;

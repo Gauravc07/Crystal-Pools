@@ -1,3 +1,4 @@
+import ContentBlocks from '../../components/ContentBlocks';
 import { Download } from 'lucide-react';
 import { usePageMeta } from '../../hooks/usePageMeta';
 import { motion } from 'motion/react';
@@ -189,6 +190,7 @@ export default function PoolTiles() {
           </div>
         </div>
       </section>
+      <ContentBlocks schema={poolTilesPage} />
     </div>
   );
 }

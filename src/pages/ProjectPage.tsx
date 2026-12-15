@@ -30,6 +30,7 @@ function ProjectContent({ project }: { project: Project }) {
           {POOL_TYPE_LABELS[project.pool_type] ?? project.pool_type} pool
         </p>
         {project.description && <p className="text-lg text-slate-600 dark:text-slate-300 mb-10 whitespace-pre-line">{project.description}</p>}
+        <p className="mb-10 -mt-6"><Link to="/services/renovation" className="font-semibold text-[#0a5c86] dark:text-[#f9c80e] underline underline-offset-4">Related service: Swimming pool renovation</Link></p>
         <div className="grid gap-4 sm:grid-cols-2 mb-12">
           {images.map(img => (
             <img

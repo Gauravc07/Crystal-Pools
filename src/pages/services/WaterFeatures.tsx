@@ -1,3 +1,4 @@
+import ContentBlocks from '../../components/ContentBlocks';
 import { useRef, useState } from 'react';
 import { usePageMeta } from '../../hooks/usePageMeta';
 import { motion } from 'motion/react';
@@ -223,6 +224,7 @@ export default function WaterFeatures() {
           scrollbar-width: none;
         }
       `}</style>
+      <ContentBlocks schema={waterFeaturesPage} />
     </div>
   );
 }

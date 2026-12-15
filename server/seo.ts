@@ -147,6 +147,8 @@ async function getSiteData(): Promise<SiteData> {
 function analyticsTags(site: SiteData): string[] {
   const s = site.settings;
   const tags: string[] = [];
+  // Cookie consent banner, and the Meta Pixel once the visitor accepts (see public/consent.js)
+  tags.push('<script src="/consent.js" defer></script>');
   if (s?.gsc_verification) tags.push(`<meta name="google-site-verification" content="${escapeHtml(s.gsc_verification)}" />`);
   if (s?.ga_measurement_id) {
     const id = escapeHtml(s.ga_measurement_id);
@@ -407,7 +409,15 @@ function postMeta(post: Post): PageMeta {
         image: image ?? undefined,
         datePublished: post.published_at,
         dateModified: post.updated_at,
-        author: { '@type': 'Organization', name: 'Crystal Pools' },
+        author: {
+          '@type': 'Person',
+          name: 'Sarthak Shukla',
+          jobTitle: 'CEO',
+          worksFor: { '@type': 'Organization', name: 'Crystal Pools' },
+          alumniOf: { '@type': 'CollegeOrUniversity', name: 'Indian Institute of Management Calcutta' },
+          url: `${SITE_URL}/about`,
+          sameAs: ['https://www.linkedin.com/in/sarthakshukla-crystalpools/'],
+        },
         publisher: { '@id': `${SITE_URL}/#business` },
         mainEntityOfPage: `${SITE_URL}/blogs/${post.slug}`,
       }),

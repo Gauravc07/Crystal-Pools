@@ -1,3 +1,5 @@
+import ContentBlocks from './ContentBlocks';
+import RecentProjects from './RecentProjects';
 import { motion } from 'motion/react';
 import { CheckCircle2 } from 'lucide-react';
 import AnimatedTextReveal from './AnimatedTextReveal';
@@ -21,7 +23,7 @@ interface Props {
 }
 
 /** Shared layout for the 8 pool type pages. All text and images come from the admin panel (with defaults). */
-export default function PoolTypePage({ schema, poolType, poolName, gallery, layout = 'wide', checkIcons }: Props) {
+export default function PoolTypePage({ schema, poolType, poolName, gallery, layout = 'wide', checkIcons, showProjects = false }: Props & { showProjects?: boolean }) {
   const c = usePageContent(schema);
   usePageMeta(c.text('seo.title'), c.text('seo.description'), c.image('hero.image'));
 
@@ -171,6 +173,8 @@ export default function PoolTypePage({ schema, poolType, poolName, gallery, layo
 
       {/* 4. Footer Gallery Section */}
       <PoolFooterGallery images={gallery} poolType={poolType} poolName={poolName} />
+      {showProjects && <RecentProjects />}
+      <ContentBlocks schema={schema} />
     </div>
   );
 }

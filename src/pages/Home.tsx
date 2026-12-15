@@ -1,3 +1,4 @@
+import RecentProjects from '../components/RecentProjects';
 import { motion, useScroll, useTransform, useReducedMotion } from 'motion/react';
 import { useRef, useState } from 'react';
 import { usePageMeta } from '../hooks/usePageMeta';
@@ -168,6 +169,9 @@ export default function Home() {
 
       {/* 6. Testimonials (managed in the admin panel) */}
       <TestimonialsSection />
+
+      {/* 6b. Recent projects */}
+      <RecentProjects />
 
       {/* 7. Esteemed Clients */}
       <EsteemedClientsSection />

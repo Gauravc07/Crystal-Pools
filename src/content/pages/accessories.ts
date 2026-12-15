@@ -1,10 +1,11 @@
+import { withBlocks } from '../blocks';
 import { IMAGES } from '../../config/images';
 import { seoSection } from '../types';
 import type { PageSchema } from '../types';
 
 const feature = { title: { type: 'text', label: 'Title' }, desc: { type: 'text', label: 'Description', multiline: true } } as const;
 
-export const accessoriesPage = {
+export const accessoriesPage = withBlocks({
   id: 'service-accessories',
   label: 'Accessories',
   path: '/services/accessories',
@@ -164,4 +165,4 @@ export const accessoriesPage = {
       },
     },
   ],
-} satisfies PageSchema;
+}) satisfies PageSchema;

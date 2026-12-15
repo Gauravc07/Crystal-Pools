@@ -1,3 +1,4 @@
+import ContentBlocks from '../../components/ContentBlocks';
 import { motion } from 'motion/react';
 import { Compass, Droplets, PenTool, Wrench, Settings, RotateCcw } from 'lucide-react';
 import { Link } from 'react-router-dom';
@@ -226,6 +227,7 @@ export default function TurnkeyProjects() {
           </Link>
         </div>
       </section>
+      <ContentBlocks schema={turnkeyPage} />
     </div>
   );
 }

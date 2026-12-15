@@ -1,3 +1,4 @@
+import ContentBlocks from '../../components/ContentBlocks';
 import { useState } from 'react';
 import { usePageMeta } from '../../hooks/usePageMeta';
 import { motion, AnimatePresence } from 'motion/react';
@@ -469,6 +470,7 @@ export default function Accessories() {
           background: rgba(10, 92, 134, 0.4); 
         }
       `}</style>
+      <ContentBlocks schema={accessoriesPage} />
     </div>
   );
 }

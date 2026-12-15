@@ -12,7 +12,7 @@
           "value": "crystal-pools-admin.vercel.app"
         }
       ],
-      "destination": "https://www.crystalpools.in/admin/",
+      "destination": "https://www.crystalpools.in/sarthak/",
       "permanent": true
     },
     {
@@ -23,33 +23,33 @@
           "value": "crystal-pools-admin.vercel.app"
         }
       ],
-      "destination": "https://www.crystalpools.in/admin/:path*",
+      "destination": "https://www.crystalpools.in/sarthak/:path*",
       "permanent": true
     }
   ],
   "rewrites": [
     {
-      "source": "/admin",
-      "destination": "/admin/index.html"
+      "source": "/sarthak",
+      "destination": "/sarthak/index.html"
     },
     {
-      "source": "/admin/((?!assets/|.*\\.[a-z0-9]+$).*)",
-      "destination": "/admin/index.html"
+      "source": "/sarthak/((?!assets/|.*\\.[a-z0-9]+$).*)",
+      "destination": "/sarthak/index.html"
     },
     {
-      "source": "/cac",
-      "destination": "/cac/index.html"
+      "source": "/workspace",
+      "destination": "/workspace/index.html"
     },
     {
-      "source": "/cac/((?!assets/|.*\\.[a-z0-9]+$).*)",
-      "destination": "/cac/index.html"
+      "source": "/workspace/((?!assets/|.*\\.[a-z0-9]+$).*)",
+      "destination": "/workspace/index.html"
     },
     {
       "source": "/sitemap.xml",
       "destination": "/api/render?__path=/sitemap.xml"
     },
     {
-      "source": "/((?!admin(?:/|$)|cac(?:/|$)|api(?:/|$)|assets/|images/|documents/|.*\\.(?!html?$|aspx$)[a-z0-9]+$).*)",
+      "source": "/((?!sarthak(?:/|$)|workspace(?:/|$)|api(?:/|$)|assets/|images/|documents/|.*\\.(?!html?$|aspx$)[a-z0-9]+$).*)",
       "destination": "/api/render?__path=/$1"
     }
   ],
@@ -89,7 +89,7 @@
       ]
     },
     {
-      "source": "/admin/assets/(.*)",
+      "source": "/sarthak/assets/(.*)",
       "headers": [
         {
           "key": "Cache-Control",
@@ -98,7 +98,7 @@
       ]
     },
     {
-      "source": "/admin(.*)",
+      "source": "/sarthak(.*)",
       "headers": [
         {
           "key": "X-Robots-Tag",
@@ -111,7 +111,7 @@
       ]
     },
     {
-      "source": "/cac/assets/(.*)",
+      "source": "/workspace/assets/(.*)",
       "headers": [
         {
           "key": "Cache-Control",
@@ -129,7 +129,7 @@
       ]
     },
     {
-      "source": "/cac(.*)",
+      "source": "/workspace(.*)",
       "headers": [
         {
           "key": "X-Robots-Tag",

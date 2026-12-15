@@ -1,3 +1,6 @@
+import ContentBlocks from '../../components/ContentBlocks';
+import RecentProjects from '../../components/RecentProjects';
+import RichText from '../../components/RichText';
 import { motion } from 'motion/react';
 import { ArrowRight, Palette, Zap, Shield, CheckCircle } from 'lucide-react';
 import { usePageMeta } from '../../hooks/usePageMeta';
@@ -63,7 +66,7 @@ export default function Renovation() {
             transition={{ duration: 1, delay: 0.7 }}
             className="text-base md:text-lg text-slate-200 font-light leading-relaxed max-w-sm"
           >
-            {c.text('hero.subtitle')}
+            <RichText text={c.text('hero.subtitle')} />
           </motion.p>
         </div>
 
@@ -109,7 +112,7 @@ export default function Renovation() {
             transition={{ duration: 0.8, delay: 0.3 }}
             className="text-lg text-slate-600 dark:text-slate-400 leading-relaxed max-w-3xl font-light"
           >
-            {c.text('philosophy.text')}
+            <RichText text={c.text('philosophy.text')} />
           </motion.p>
         </div>
       </section>
@@ -232,6 +235,8 @@ export default function Renovation() {
         </motion.div>
       </section>
 
+      <RecentProjects />
+      <ContentBlocks schema={renovationPage} />
     </div>
   );
 }

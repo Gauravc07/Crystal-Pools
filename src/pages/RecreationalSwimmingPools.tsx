@@ -4,7 +4,7 @@ import { recreationalPools } from '../content/pages/poolTypes';
 
 export default function RecreationalSwimmingPools() {
   return (
-    <PoolTypePage
+    <PoolTypePage showProjects
       schema={recreationalPools}
       poolType="recreational"
       poolName="Recreational Pools"

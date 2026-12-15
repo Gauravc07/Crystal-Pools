@@ -117,7 +117,7 @@ export default function BlogPost() {
               </h1>
               <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-2 text-sm text-slate-500 dark:text-slate-400">
                 <span className="inline-flex items-center gap-1.5"><Calendar className="w-4 h-4" />{formatPostDate(post.published_at)}</span>
-                {post.author_name && <span className="inline-flex items-center gap-1.5"><User className="w-4 h-4" />{post.author_name}</span>}
+                {post.author_name && <span className="inline-flex items-center gap-1.5"><User className="w-4 h-4" /><Link to="/about" className="hover:text-[#0a5c86] dark:hover:text-white underline-offset-4 hover:underline">{post.author_name}</Link></span>}
                 <span className="inline-flex items-center gap-1.5"><Clock className="w-4 h-4" />{readingMinutes(post.content)} min read</span>
               </div>
             </motion.div>
@@ -149,6 +149,16 @@ export default function BlogPost() {
           <div className="mt-10 pt-8 border-t border-slate-200 dark:border-slate-800">
             <ShareButtons title={post.title} />
           </div>
+
+          <aside className="mt-12 rounded-2xl bg-slate-50 dark:bg-slate-900 p-6 md:p-8 flex flex-col md:flex-row gap-6 items-start" aria-label="About the author">
+            <div className="shrink-0 w-14 h-14 rounded-full bg-[#0a5c86] text-white flex items-center justify-center font-display text-lg">SS</div>
+            <div>
+              <p className="text-sm text-slate-600 dark:text-slate-300 leading-relaxed">
+                <strong className="text-slate-900 dark:text-white">Sarthak Shukla, CEO, Crystal Pools.</strong> Sarthak is a mechanical engineer (BE Mechanical, with distinction) and an IIM Calcutta graduate (PGP in Family Business Management, 2026). He is the head of the Crystal Swimming Pools Group in Pune. Since 2000, Crystal Pools have constructed 5000+ swimming pools in India, ranging from private villa pools to college competition pools. Sarthak continues to visit and assess live projects. These guides are written from observations made on site by him and his team.
+              </p>
+              <Link to="/about" className="mt-3 inline-block text-sm font-semibold text-[#0a5c86] dark:text-[#f9c80e] hover:underline">About Sarthak and Crystal Pools</Link>
+            </div>
+          </aside>
         </div>
       </article>
 
