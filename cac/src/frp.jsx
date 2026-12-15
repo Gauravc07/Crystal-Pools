@@ -3,6 +3,7 @@
 // database prepares a priced proposal at once; admin or commercial approve it
 // and print it in the Crystal Pools fiberglass proposal format. No AI is used.
 import React, { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import html2pdf from 'html2pdf.js';
 import { createPortal } from 'react-dom';
 import { Bot, Check, CheckCircle2, ClipboardList, MessageSquare, Pencil, Plus, Printer, RefreshCw, Send, ShieldCheck, Undo2, X } from 'lucide-react';
 import { rpc, toSnake, uploadStylingImage, stylingImageUrl, loadMinderItems } from './api.js';
@@ -324,11 +325,14 @@ export function RequirementsPage({ ctx, search }) {
 }
 
 // WhatsApp chat with the customer. The PDF itself is attached in WhatsApp after saving it.
+function whatsappText(name, quote) {
+  return "Hello " + name + ", your Crystal Pools quotation " + quote.reference + " for your " + (quote.proposal?.product === "jacuzzi" ? "massage bath tub system" : quote.proposal?.product === "styling" ? "tiling work" : quote.proposal?.product === "waterproofing" ? "waterproofing work" : quote.proposal?.product === "equipment" ? "equipment order" : quote.proposal?.product === "consultancy" ? "consultancy proposal" : "FRP swimming pool") + " is ready. "
+    + "Package price " + inr(quote.total) + " + GST, paid in three stages (50 / 40 / 10 %). Please reply if you would like to go ahead, or to change anything.";
+}
 function whatsappUrl(phone, name, quote) {
   const digits = String(phone || "").replace(/\D/g, "");
   const number = digits.length === 10 ? "91" + digits : digits;
-  const text = "Hello " + name + ", your Crystal Pools quotation " + quote.reference + " for your " + (quote.proposal?.product === "jacuzzi" ? "massage bath tub system" : quote.proposal?.product === "styling" ? "tiling work" : quote.proposal?.product === "waterproofing" ? "waterproofing work" : quote.proposal?.product === "equipment" ? "equipment order" : quote.proposal?.product === "consultancy" ? "consultancy proposal" : "FRP swimming pool") + " is ready. "
-    + "Package price " + inr(quote.total) + " + GST, paid in three stages (50 / 40 / 10 %). Please reply if you would like to go ahead, or to change anything.";
+  const text = whatsappText(name, quote);
   return "https://wa.me/" + number + "?text=" + encodeURIComponent(text);
 }
 function whatsappLink(x, quote) { return whatsappUrl(x.phone, x.customerName, quote); }
@@ -535,7 +539,7 @@ function RequirementForm({ ctx, requirement, close, onSaved }) {
   return <Sheet large title={requirement ? `Change ${requirement.number}` : 'New requirement'} eyebrow="AFTER A CUSTOMER VISIT" close={close}>
     <form onSubmit={submit} className="fp-form">
       <div className="form-grid">
-        <label className="wide">Category<select value={type} onChange={ev => setType(ev.target.value)} aria-label="Requirement type" disabled={!!requirement}><option value="frp_pool">FRP (fiberglass) pool</option><option value="jacuzzi_system">Jacuzzi system</option><option value="styling">Tiling</option><option value="waterproofing">Waterproofing</option><option value="equipment">Equipment</option><option value="consultancy">Consultancy</option></select></label>
+        <label className="wide">Category<select value={type} onChange={ev => setType(ev.target.value)} aria-label="Requirement type" disabled={!!requirement}><option value="frp_pool">FRP (fiberglass) pool</option><option value="styling">Tiling</option><option value="waterproofing">Waterproofing</option><option value="equipment">Equipment</option><option value="consultancy">Consultancy</option></select></label>
       </div>
       <h3 className="fp-form-title">Customer</h3>
       <div className="form-grid">
@@ -1222,6 +1226,37 @@ function StylingDocument({ quote }) {
 export function ProposalViewer({ quote, close, onEdit }) {
   const [zoom, setZoom] = useState(1), ref = useRef(null);
   const customerPhone = quote.proposal?.customer?.phone;
+  const [sharing, setSharing] = useState(false), [shareError, setShareError] = useState('');
+  // Makes the PDF file and shares it with the WhatsApp message. Where files cannot be shared (most desktops),
+  // the PDF is downloaded and the WhatsApp chat opens so it can be attached.
+  const sharePdf = async () => {
+    setSharing(true); setShareError('');
+    try {
+      const doc = ref.current?.querySelector('.fp-doc') || document.querySelector('.fp-doc');
+      const name = fileName(quote) + '.pdf';
+      const blob = await html2pdf().set({
+        margin: 0, filename: name,
+        image: { type: 'jpeg', quality: 0.95 },
+        html2canvas: { scale: 2, useCORS: true, scrollX: 0, scrollY: 0, windowWidth: 820 },
+        jsPDF: { unit: 'px', format: [820, 1160], orientation: 'portrait' },
+        pagebreak: { mode: ['css', 'legacy'], avoid: ['.fp-card-info', '.fp-package'] },
+      }).from(doc).outputPdf('blob');
+      const file = new File([blob], name, { type: 'application/pdf' });
+      const text = whatsappText(quote.proposal?.customer?.name, quote);
+      if (navigator.canShare && navigator.canShare({ files: [file] })) {
+        await navigator.share({ files: [file], text, title: quote.reference });
+      } else {
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement('a'); a.href = url; a.download = name; document.body.appendChild(a); a.click(); a.remove();
+        setTimeout(() => URL.revokeObjectURL(url), 60000);
+        window.open(whatsappUrl(customerPhone, quote.proposal?.customer?.name, quote), '_blank', 'noopener');
+      }
+    } catch (err) {
+      if (err?.name !== 'AbortError') setShareError('The PDF could not be prepared. Use Print / save PDF, then attach it in WhatsApp.');
+    } finally {
+      setSharing(false);
+    }
+  };
   useLayoutEffect(() => { const fit = () => setZoom(Math.min(1, (window.innerWidth - 24) / 820)); fit(); window.addEventListener('resize', fit); return () => window.removeEventListener('resize', fit); }, []);
   useEffect(() => {
     document.body.classList.add('fp-open');
@@ -1237,7 +1272,8 @@ export function ProposalViewer({ quote, close, onEdit }) {
   };
   return createPortal(<div className="fp-viewer" role="dialog" aria-modal="true" aria-label={`Proposal ${quote.reference}`} tabIndex={-1} ref={ref}>
     <div className="fp-toolbar"><div><strong>{quote.reference}</strong><span>{quote.status === 'approved' ? `Approved · valid till ${day(quote.validTill)}` : 'Draft: approve it before sending it to the customer'}</span></div>
-      <Button primary onClick={print}><Printer size={15}/>Print / save PDF</Button>{onEdit && <Button onClick={onEdit} style={{ color: "#000" }}><Pencil size={15}/>Edit PDF</Button>}{customerPhone && <Button onClick={() => window.open(whatsappUrl(customerPhone, quote.proposal?.customer?.name, quote), "_blank", "noopener")} style={{ color: "#000", background: "#fff", opacity: 1 }}><Send size={15}/>Share on WhatsApp</Button>}<Button onClick={close} aria-label="Close proposal" style={{ color: "#000", background: "#fff" }}><X size={15}/>Close</Button></div>
+      <Button primary onClick={print}><Printer size={15}/>Print / save PDF</Button>{onEdit && <Button onClick={onEdit} style={{ color: "#000" }}><Pencil size={15}/>Edit PDF</Button>}{customerPhone && <Button onClick={sharePdf} disabled={sharing} style={{ color: "#000", background: "#fff", opacity: 1 }}><Send size={15}/>{sharing ? "Preparing PDF…" : "Share PDF on WhatsApp"}</Button>}<Button onClick={close} aria-label="Close proposal" style={{ color: "#000", background: "#fff" }}><X size={15}/>Close</Button></div>
+    {shareError && <p className="error-inline" role="alert" style={{ margin: '10px 16px 0' }}>{shareError}</p>}
     <div className="fp-stage" style={{ '--fp-zoom': zoom }}><ProposalDocument quote={quote}/></div>
   </div>, document.body);
 }
