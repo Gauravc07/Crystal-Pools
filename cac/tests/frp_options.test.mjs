@@ -79,7 +79,11 @@ test('FRP: water descents need a height of 1 to 5 ft and one extra pump', async 
   await assert.rejects(ctx.rpc('sales', 'submit_frp_requirement', { p_values: frp({ water_descents: 1 }) }), /height, 1 to 5 ft/);
   await assert.rejects(ctx.rpc('sales', 'submit_frp_requirement', { p_values: frp({ water_descents: 1, water_descent_ft: 6 }) }), /between 1 and 5/);
   // Without a water descent rate in the price list, the quotation stops instead of going out under-priced
-  await assert.rejects(ctx.rpc('sales', 'submit_frp_requirement', { p_values: frp({ water_descents: 1, water_descent_ft: 4 }) }), /no rate for Water descent/);
+  // No rate yet: price on request, as before; only the extra pump is priced
+  const asked = await ctx.rpc('sales', 'submit_frp_requirement', { p_values: frp({ water_descents: 1, water_descent_ft: 4 }) });
+  assert.ok(!asked.quote.lines.some(l => l.code === 'water_descent') && asked.quote.lines.some(l => l.code === 'pump_1_5'));
+  assert.deepEqual(asked.quote.proposal.upgrades[0], { code: 'water_descent', title: 'Water descent, 4 ft high', text: 'A curtain of falling water with its own pump (the pump is in the package price).', unit: 'ft', rate: null, list_rate: null, edited: false, price: null });
+  assert.equal(asked.quote.issues.filter(i => i.level === 'block').length, 0);
   await ctx.rpc('commercial', 'save_frp_prices', { p_prices: [{ code: 'water_descent', rate: '12000' }] });
   const r = await ctx.rpc('sales', 'submit_frp_requirement', { p_values: frp({ water_descents: 1, water_descent_ft: 4 }) });
   assert.equal(r.quote.proposal.equipment.extra_pumps, 1);
@@ -125,7 +129,10 @@ test('FRP: a fountain or robotic cleaner chosen in the form is added to the tota
   const none = await ctx.rpc('sales', 'submit_frp_requirement', { p_values: frp({}) });
   const robot = await ctx.rpc('sales', 'submit_frp_requirement', { p_values: frp({ robot_cleaner: true }) });
   assert.equal(robot.quote.subtotal - none.quote.subtotal, 90000);
-  await assert.rejects(ctx.rpc('sales', 'submit_frp_requirement', { p_values: frp({ fountain: 'dolphin' }) }), /no rate for Dolphin fountain/);
+  // No rate yet: the dolphin fountain is an optional upgrade on request and the total does not change
+  const onRequest = await ctx.rpc('sales', 'submit_frp_requirement', { p_values: frp({ fountain: 'dolphin' }) });
+  assert.equal(onRequest.quote.subtotal, none.quote.subtotal);
+  assert.ok(onRequest.quote.proposal.upgrades.some(u => u.code === 'dolphin' && u.price == null));
   await ctx.rpc('commercial', 'save_frp_prices', { p_prices: [{ code: 'dolphin', rate: '28000' }] });
   const dolphin = await ctx.rpc('sales', 'submit_frp_requirement', { p_values: frp({ fountain: 'dolphin' }) });
   assert.equal(dolphin.quote.subtotal - none.quote.subtotal, 28000);

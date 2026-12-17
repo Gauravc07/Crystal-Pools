@@ -389,7 +389,9 @@ test('kids pool, sit out, steps, the 50,000 litre rule and V numbering', async t
   // Water descents, the fountain and the robotic cleaner are priced in the total (once the office has
   // prices for them); the chosen fountain and robot are not listed as optional upgrades as well.
   const withExtras = withDetails({ water_descents: 2, water_descent_ft: 3, fountain: 'lion', robot_cleaner: true, special: ['Jacuzzi 4-seater'] });
-  await assert.rejects(ctx.rpc('sales', 'submit_frp_requirement', { p_values: withExtras }), /no rate for (Water descent|FRP Singapore Lion)/);
+  const asked = await ctx.rpc('sales', 'submit_frp_requirement', { p_values: withExtras });   // no rates yet: on request
+  const onReq = asked.quote.proposal.upgrades.filter(u => ['water_descent', 'lion'].includes(u.code)).map(u => [u.code, u.price]);
+  assert.deepEqual(onReq, [['water_descent', null], ['lion', null]]);
   await ctx.rpc('commercial', 'save_frp_prices', { p_prices: [{ code: 'water_descent', rate: '10000' }, { code: 'lion', rate: '35000' }] });
   const extras = await ctx.rpc('sales', 'submit_frp_requirement', { p_values: withExtras });
   assert.equal(extras.quote.proposal.equipment.water_descents, 2);
