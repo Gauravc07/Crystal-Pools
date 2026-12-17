@@ -7,6 +7,7 @@ import { usePageContent } from '../lib/pageContent';
 import { readymadeLandingPage } from '../content/pages/readymadeLanding';
 import { responsive } from '../lib/responsiveImage';
 import { IMAGES } from '../config/images';
+import { useLenis } from '../components/SmoothScroll';
 
 // Readymade FRP swimming pools page (/readymade-swimming-pool). Its copy is edited in
 // Admin > Pages > Readymade FRP Pools. The lead form labels are fixed in code.
@@ -42,6 +43,7 @@ export default function ReadymadeLanding() {
   const [status, setStatus] = useState<'idle' | 'saving' | 'error'>('idle');
   const [sent, setSent] = useState(false);
   const bodyRef = useRef<HTMLDivElement>(null);
+  const lenis = useLenis();
 
   // Each step starts at the top of the form; a failed check scrolls to the first message
   useEffect(() => { bodyRef.current?.scrollTo({ top: 0 }); }, [step, sent]);
@@ -49,13 +51,22 @@ export default function ReadymadeLanding() {
     if (Object.keys(errors).length) bodyRef.current?.querySelector('[role=alert]')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
   }, [errors]);
 
+  // While the form is open the page behind it must not move: pause the smooth scroll (Lenis takes over
+  // wheel and touch scrolling for the whole page) and lock the page itself.
   useEffect(() => {
     if (!open) return;
     const onKey = (e: KeyboardEvent) => { if (e.key === 'Escape') setOpen(false); };
     window.addEventListener('keydown', onKey);
-    document.body.style.overflow = 'hidden';
-    return () => { window.removeEventListener('keydown', onKey); document.body.style.overflow = ''; };
-  }, [open]);
+    const html = document.documentElement, body = document.body;
+    const before = { html: html.style.overflow, body: body.style.overflow, overscroll: body.style.overscrollBehavior };
+    html.style.overflow = 'hidden'; body.style.overflow = 'hidden'; body.style.overscrollBehavior = 'none';
+    lenis?.stop();
+    return () => {
+      window.removeEventListener('keydown', onKey);
+      html.style.overflow = before.html; body.style.overflow = before.body; body.style.overscrollBehavior = before.overscroll;
+      lenis?.start();
+    };
+  }, [open, lenis]);
 
   const openForm = (cta: string) => {
     setSource(cta);
@@ -311,7 +322,7 @@ export default function ReadymadeLanding() {
       {/* Two-step quote form. The header (step, progress, close) and the footer (Back / Continue / Submit)
           stay on screen; only the questions scroll. Above the site menu and the WhatsApp button. */}
       {open && (
-        <div role="dialog" aria-modal="true" aria-label="Get your custom quote" className="fixed inset-0 z-[120] flex items-end justify-center bg-black/60 sm:items-center sm:p-4" onClick={e => { if (e.target === e.currentTarget) setOpen(false); }}>
+        <div role="dialog" aria-modal="true" aria-label="Get your custom quote" data-lenis-prevent className="fixed inset-0 z-[120] flex items-end justify-center overscroll-none bg-black/60 sm:items-center sm:p-4" onClick={e => { if (e.target === e.currentTarget) setOpen(false); }}>
           <div className="flex max-h-[94dvh] w-full flex-col overflow-hidden rounded-t-2xl bg-white text-[#1a202c] shadow-2xl sm:max-h-[90dvh] sm:max-w-lg sm:rounded-2xl">
             <div className="shrink-0 px-5 pt-3 sm:px-6 sm:pt-4">
               <div className="flex items-center justify-between">
@@ -329,7 +340,7 @@ export default function ReadymadeLanding() {
               </div>
             ) : (
               <form onSubmit={step === 1 ? next : submit} noValidate className="flex min-h-0 flex-1 flex-col">
-                <div ref={bodyRef} className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 pb-5 pt-3 sm:px-6">
+                <div ref={bodyRef} data-lenis-prevent className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 pb-5 pt-3 sm:px-6">
                   {step === 1 ? <>
                     <h3 className="font-display text-xl text-[#0a5c86] sm:text-2xl">Tell us about your project</h3>
                     <fieldset>
