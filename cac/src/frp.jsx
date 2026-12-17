@@ -703,7 +703,7 @@ function RequirementForm({ ctx, requirement, close, onSaved }) {
         <label className="fp-check"><input type="checkbox" checked={details.robotCleaner} onChange={ev => setD('robotCleaner', ev.target.checked)}/>Robotic pool cleaner</label>
         <label>Jacuzzi<select value={details.jacuzziSeats} onChange={ev => setD('jacuzziSeats', ev.target.value)}><option value="none">None</option>{[2, 4, 6, 8].map(n => <option key={n} value={String(n)}>{`${n}-seater${priceFor(n) != null ? ` · ${inr(priceFor(n))}` : ''}`}</option>)}</select></label>
       </div>
-      {e?.lightsStandard != null && <p className="muted small-text">{e.lightsStandard} light{e.lightsStandard === 1 ? '' : 's'} come with the pool{Number(details.extraLights) > 0 ? `, plus ${details.extraLights} extra` : ''}. Water descents, extra lights, the fountain and the robotic cleaner are added to the price.</p>}
+      {e?.lightsStandard != null && <p className="muted small-text">{e.lightsStandard} light{e.lightsStandard === 1 ? '' : 's'} come with the pool{Number(details.extraLights) > 0 ? `, plus ${details.extraLights} extra` : ''}. Extra lights and the robotic cleaner are added to the price; the water descent and the fountain too once they have a rate in the price list (until then, price on request).</p>}
       {SPECIAL_OPTIONS.length > 0 && <><h3 className="fp-form-title">Special requirements</h3>
       <div className="fp-check-grid">{SPECIAL_OPTIONS.map(o => <label key={o} className="fp-check"><input type="checkbox" checked={details.special.includes(o)} onChange={ev => setD('special', ev.target.checked ? [...details.special, o] : details.special.filter(x => x !== o))}/>{o}</label>)}</div></>}
 
@@ -1060,6 +1060,8 @@ function includedCards(p) {
   const e = p.equipment, pool = p.pool, w = p.terms.warranty, tile = `${pool.tileSizeIn} in × ${pool.tileSizeIn} in`;
   const fittings = [e.skimmers === 1 ? 'wall skimmer' : `${e.skimmers} wall skimmers`, e.jets === 1 ? 'turbo jet nozzle with air nozzle' : e.jets ? `${e.jets} turbo jet nozzles with air nozzles` : null,
     e.drains === 1 ? 'drain point' : e.drains ? `${e.drains} drain points` : null, e.suctionPoints === 1 ? 'suction point' : e.suctionPoints ? `${e.suctionPoints} suction points` : null].filter(Boolean);
+  // A water descent or fountain without a rate is listed under optional upgrades (price on request), not as included
+  const onRequest = code => (p.upgrades || []).some(u => u.code === code && u.price == null);
   const fitTitle = upper(list(['skimmer', e.jets && 'jet', e.drains && 'drain', e.suctionPoints && 'suction point'].filter(Boolean)));
   return [
     { key: 'shell', art: ART.shell(pool.tileColour), title: 'Fiberglass pool shell', text: `Multilayer glass-fibre shell (${num(pool.areaSqft)} sq ft) with ISO NPG gel coat in your chosen ${pool.tileColour.toLowerCase()} square tile print (${tile} tiles).` },
@@ -1067,8 +1069,8 @@ function includedCards(p) {
     { key: 'fittings', art: <Icon.skimmer/>, title: fitTitle, text: `${upper(list([...fittings, 'all interconnecting plumbing for the main pool']))}.` },
     e.lights > 0 && { key: 'lights', art: <Icon.light/>, title: 'Colour LED lighting', text: `${e.lights} underwater RGB colour light${e.lights === 1 ? '' : 's'}${e.extraLights > 0 ? ` (including ${e.extraLights} extra)` : ''} with remote controller, rain-proof driver and electrical cable.` },
     e.steps > 0 && { key: 'steps', art: <Icon.ladder/>, title: 'Built-in steps', text: `${e.steps} moulded step${e.steps === 1 ? '' : 's'}, each 1 ft high and 1 ft deep, for an easy walk-in entry.` },
-    e.waterDescents > 0 && { key: 'descent', art: <Icon.check/>, title: e.waterDescents === 1 ? 'Water descent' : 'Water descents', text: `${e.waterDescents === 1 ? 'A' : e.waterDescents} ${ft(e.waterDescentFt)} ft water descent${e.waterDescents === 1 ? '' : 's'} with ${e.extraPumps === 1 ? 'its own 1.5 hp pump' : `${e.extraPumps} extra 1.5 hp pumps`} and plumbing.` },
-    e.fountain && e.fountain !== 'none' && { key: 'fountain', art: <Icon.check/>, title: 'Fountain', text: `${FOUNTAIN_OPTIONS.find(([v]) => v === e.fountain)?.[1] || 'Decorative'} fountain, fitted and connected.` },
+    e.waterDescents > 0 && !onRequest('water_descent') && { key: 'descent', art: <Icon.check/>, title: e.waterDescents === 1 ? 'Water descent' : 'Water descents', text: `${e.waterDescents === 1 ? 'A' : e.waterDescents} ${ft(e.waterDescentFt)} ft water descent${e.waterDescents === 1 ? '' : 's'} with ${e.extraPumps === 1 ? 'its own 1.5 hp pump' : `${e.extraPumps} extra 1.5 hp pumps`} and plumbing.` },
+    e.fountain && e.fountain !== 'none' && !onRequest(e.fountain) && { key: 'fountain', art: <Icon.check/>, title: 'Fountain', text: `${FOUNTAIN_OPTIONS.find(([v]) => v === e.fountain)?.[1] || 'Decorative'} fountain, fitted and connected.` },
     e.robotCleaner && { key: 'robot', art: <Icon.check/>, title: 'Robotic pool cleaner', text: 'An automatic robotic cleaner for the floor and walls.' },
     e.ladders > 0 && { key: 'ladder', art: <Icon.ladder/>, title: e.ladders === 1 ? 'Stainless steel ladder' : 'Stainless steel ladders', text: e.ladders === 1 ? '4-step SS ladder for safe, easy entry and exit.' : `${e.ladders} 4-step SS ladders for safe, easy entry and exit.` },
     { key: 'kit', art: ART.kit(), title: 'Maintenance kit', text: `18" brush, suction head, ${e.hoseM} m suction hose, telescopic pole (2.4–4.8 m), deep net and 2-in-1 test kit${e.dispenser ? ', plus a 7" chemical dispenser with chemicals' : ''}.` },
