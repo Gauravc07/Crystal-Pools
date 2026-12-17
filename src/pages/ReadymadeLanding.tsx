@@ -1,4 +1,4 @@
-import { useEffect, useState, type FormEvent } from 'react';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { usePageMeta } from '../hooks/usePageMeta';
 import { supabase } from '../lib/supabase';
 import { getAttribution } from '../lib/attribution';
@@ -41,6 +41,13 @@ export default function ReadymadeLanding() {
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [status, setStatus] = useState<'idle' | 'saving' | 'error'>('idle');
   const [sent, setSent] = useState(false);
+  const bodyRef = useRef<HTMLDivElement>(null);
+
+  // Each step starts at the top of the form; a failed check scrolls to the first message
+  useEffect(() => { bodyRef.current?.scrollTo({ top: 0 }); }, [step, sent]);
+  useEffect(() => {
+    if (Object.keys(errors).length) bodyRef.current?.querySelector('[role=alert]')?.scrollIntoView({ block: 'center', behavior: 'smooth' });
+  }, [errors]);
 
   useEffect(() => {
     if (!open) return;
@@ -112,7 +119,9 @@ export default function ReadymadeLanding() {
     }
   }
 
-  const inputCls = 'w-full rounded-md border border-slate-300 bg-white px-3 py-3 text-[#1a202c] focus:outline-none focus:ring-2 focus:ring-[#0a5c86]';
+  // 16px text so phones do not zoom into the field
+  const inputCls = 'w-full rounded-md border border-slate-300 bg-white px-3 py-3 text-base text-[#1a202c] focus:outline-none focus:ring-2 focus:ring-[#0a5c86]';
+  const next = (ev: FormEvent) => { ev.preventDefault(); if (validateStep1()) { setErrors({}); setStep(2); } };
   const stats = c.list('hero.stats');
   const audience = c.list('audience.items');
   const benefits = c.list('benefits.items');
@@ -299,82 +308,90 @@ export default function ReadymadeLanding() {
         </div>
       )}
 
-      {/* Two-step quote form */}
+      {/* Two-step quote form. The header (step, progress, close) and the footer (Back / Continue / Submit)
+          stay on screen; only the questions scroll. Above the site menu and the WhatsApp button. */}
       {open && (
-        <div role="dialog" aria-modal="true" aria-label="Get your custom quote" className="fixed inset-0 z-50 flex items-end justify-center bg-black/60 sm:items-center sm:p-4" onClick={e => { if (e.target === e.currentTarget) setOpen(false); }}>
-          <div className="max-h-[92vh] w-full overflow-y-auto rounded-t-2xl bg-white p-6 text-[#1a202c] sm:max-w-lg sm:rounded-2xl">
-            <div className="mb-4 flex items-center justify-between">
-              <span className="text-sm font-semibold text-[#0a5c86]">{sent ? 'Thank you' : `Step ${step} of 2`}</span>
-              <button aria-label="Close" onClick={() => setOpen(false)} className="text-2xl leading-none text-slate-500">×</button>
+        <div role="dialog" aria-modal="true" aria-label="Get your custom quote" className="fixed inset-0 z-[120] flex items-end justify-center bg-black/60 sm:items-center sm:p-4" onClick={e => { if (e.target === e.currentTarget) setOpen(false); }}>
+          <div className="flex max-h-[94dvh] w-full flex-col overflow-hidden rounded-t-2xl bg-white text-[#1a202c] shadow-2xl sm:max-h-[90dvh] sm:max-w-lg sm:rounded-2xl">
+            <div className="shrink-0 px-5 pt-3 sm:px-6 sm:pt-4">
+              <div className="flex items-center justify-between">
+                <span className="text-sm font-semibold text-[#0a5c86]">{sent ? 'Thank you' : `Step ${step} of 2`}</span>
+                <button type="button" aria-label="Close" onClick={() => setOpen(false)} className="-mr-2 flex h-11 w-11 items-center justify-center rounded-full text-3xl leading-none text-slate-500 hover:bg-slate-100">×</button>
+              </div>
+              {!sent && <div className="mb-1 h-1.5 w-full rounded bg-slate-200"><div className="h-1.5 rounded bg-[#f9c80e] transition-all" style={{ width: step === 1 ? '50%' : '100%' }} /></div>}
             </div>
-            {!sent && <div className="mb-6 h-1.5 w-full rounded bg-slate-200"><div className="h-1.5 rounded bg-[#f9c80e] transition-all" style={{ width: step === 1 ? '50%' : '100%' }} /></div>}
 
             {sent ? (
-              <div className="py-6 text-center">
+              <div className="overflow-y-auto px-5 py-8 text-center sm:px-6">
                 <h3 className="font-display text-2xl text-[#0a5c86]">Your enquiry has been received.</h3>
                 <p className="mt-3 text-slate-600">Our pool specialist will be in touch to discuss your project.</p>
-                <button onClick={() => { setSent(false); setStep(1); setOpen(false); }} className={`${GOLD_BTN} mt-6`}>Close</button>
-              </div>
-            ) : step === 1 ? (
-              <div className="space-y-4">
-                <h3 className="font-display text-2xl text-[#0a5c86]">Tell us about your project</h3>
-                <fieldset>
-                  <legend className="mb-2 text-sm font-semibold">Property type</legend>
-                  <div className="grid gap-2">
-                    {PROPERTY_TYPES.map(p => (
-                      <label key={p} className="flex items-center gap-3 rounded-md border border-slate-300 px-3 py-2">
-                        <input type="radio" name="propertyType" checked={form.propertyType === p} onChange={() => set('propertyType', p)} /> {p}
-                      </label>
-                    ))}
-                  </div>
-                  {errors.propertyType && <p role="alert" className="mt-1 text-sm text-red-600">{errors.propertyType}</p>}
-                </fieldset>
-                <label className="block text-sm font-semibold">Project location (city / district)
-                  <input className={`${inputCls} mt-1`} value={form.location} onChange={e => set('location', e.target.value)} />
-                  {errors.location && <p role="alert" className="mt-1 text-sm font-normal text-red-600">{errors.location}</p>}
-                </label>
-                <label className="block text-sm font-semibold">Installation timeline
-                  <select className={`${inputCls} mt-1`} value={form.timeline} onChange={e => set('timeline', e.target.value)}>
-                    <option value="">Choose…</option>
-                    {TIMELINES.map(t => <option key={t}>{t}</option>)}
-                  </select>
-                  {errors.timeline && <p role="alert" className="mt-1 text-sm font-normal text-red-600">{errors.timeline}</p>}
-                </label>
-                <button onClick={() => { if (validateStep1()) setStep(2); }} className={`${GOLD_BTN} w-full`}>Continue →</button>
+                <button type="button" onClick={() => { setSent(false); setStep(1); setOpen(false); }} className={`${GOLD_BTN} mt-6 w-full sm:w-auto`}>Close</button>
               </div>
             ) : (
-              <form onSubmit={submit} className="space-y-4" noValidate>
-                <button type="button" onClick={() => setStep(1)} className="text-sm text-[#0a5c86] underline">← Back</button>
-                <h3 className="font-display text-2xl text-[#0a5c86]">Get your custom quote</h3>
-                <label className="block text-sm font-semibold">Estimated pool budget
-                  <select className={`${inputCls} mt-1`} value={form.budget} onChange={e => set('budget', e.target.value)}>
-                    <option value="">Choose…</option>
-                    {BUDGETS.map(b => <option key={b}>{b}</option>)}
-                  </select>
-                  {errors.budget && <p role="alert" className="mt-1 text-sm font-normal text-red-600">{errors.budget}</p>}
-                </label>
-                <label className="block text-sm font-semibold">Full name
-                  <input className={`${inputCls} mt-1`} value={form.name} onChange={e => set('name', e.target.value)} autoComplete="name" />
-                  {errors.name && <p role="alert" className="mt-1 text-sm font-normal text-red-600">{errors.name}</p>}
-                </label>
-                <label className="block text-sm font-semibold">Email
-                  <input type="email" className={`${inputCls} mt-1`} value={form.email} onChange={e => set('email', e.target.value)} autoComplete="email" />
-                  {errors.email && <p role="alert" className="mt-1 text-sm font-normal text-red-600">{errors.email}</p>}
-                </label>
-                <label className="block text-sm font-semibold">WhatsApp / mobile number
-                  <input type="tel" className={`${inputCls} mt-1`} value={form.phone} onChange={e => set('phone', e.target.value)} autoComplete="tel" placeholder="+91" />
-                  {errors.phone && <p role="alert" className="mt-1 text-sm font-normal text-red-600">{errors.phone}</p>}
-                </label>
-                <label className="block text-sm font-semibold">Additional requirements (optional)
-                  <textarea rows={3} className={`${inputCls} mt-1`} value={form.requirements} onChange={e => set('requirements', e.target.value)} placeholder="Pool size, available space, finish or special requirements" />
-                </label>
-                <label className="flex items-start gap-3 text-sm">
-                  <input type="checkbox" className="mt-1" checked={form.consent} onChange={e => set('consent', e.target.checked)} />
-                  <span>I agree that Crystal Pools may contact me by WhatsApp and email about my enquiry. Your details are used only to respond to this enquiry.</span>
-                </label>
-                {errors.consent && <p role="alert" className="text-sm text-red-600">{errors.consent}</p>}
-                {status === 'error' && <p role="alert" className="text-sm text-red-600">We could not send your enquiry. Please try again, or call us on {settings.phone}.</p>}
-                <button type="submit" disabled={status === 'saving'} className={`${GOLD_BTN} w-full disabled:opacity-60`}>{status === 'saving' ? 'Sending…' : 'Request My Custom Quote'}</button>
+              <form onSubmit={step === 1 ? next : submit} noValidate className="flex min-h-0 flex-1 flex-col">
+                <div ref={bodyRef} className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain px-5 pb-5 pt-3 sm:px-6">
+                  {step === 1 ? <>
+                    <h3 className="font-display text-xl text-[#0a5c86] sm:text-2xl">Tell us about your project</h3>
+                    <fieldset>
+                      <legend className="mb-2 text-sm font-semibold">Property type</legend>
+                      <div className="grid grid-flow-row-dense grid-cols-1 gap-2 min-[340px]:grid-cols-2">
+                        {PROPERTY_TYPES.map(p => (
+                          <label key={p} className={`flex min-h-[48px] cursor-pointer items-center gap-2.5 rounded-md border px-2.5 py-2 text-sm ${form.propertyType === p ? 'border-[#0a5c86] bg-[#0a5c86]/5 font-semibold' : 'border-slate-300'} ${p.length > 20 ? 'min-[340px]:col-span-2' : ''}`}>
+                            <input type="radio" name="propertyType" className="h-4 w-4 shrink-0 accent-[#0a5c86]" checked={form.propertyType === p} onChange={() => set('propertyType', p)} /> {p}
+                          </label>
+                        ))}
+                      </div>
+                      {errors.propertyType && <p role="alert" className="mt-1 text-sm text-red-600">{errors.propertyType}</p>}
+                    </fieldset>
+                    <label className="block text-sm font-semibold">Project location (city / district)
+                      <input className={`${inputCls} mt-1`} value={form.location} onChange={e => set('location', e.target.value)} autoComplete="address-level2" enterKeyHint="next" />
+                      {errors.location && <p role="alert" className="mt-1 text-sm font-normal text-red-600">{errors.location}</p>}
+                    </label>
+                    <label className="block text-sm font-semibold">Installation timeline
+                      <select className={`${inputCls} mt-1`} value={form.timeline} onChange={e => set('timeline', e.target.value)}>
+                        <option value="">Choose…</option>
+                        {TIMELINES.map(t => <option key={t}>{t}</option>)}
+                      </select>
+                      {errors.timeline && <p role="alert" className="mt-1 text-sm font-normal text-red-600">{errors.timeline}</p>}
+                    </label>
+                  </> : <>
+                    <h3 className="font-display text-xl text-[#0a5c86] sm:text-2xl">Get your custom quote</h3>
+                    <label className="block text-sm font-semibold">Estimated pool budget
+                      <select className={`${inputCls} mt-1`} value={form.budget} onChange={e => set('budget', e.target.value)}>
+                        <option value="">Choose…</option>
+                        {BUDGETS.map(b => <option key={b}>{b}</option>)}
+                      </select>
+                      {errors.budget && <p role="alert" className="mt-1 text-sm font-normal text-red-600">{errors.budget}</p>}
+                    </label>
+                    <label className="block text-sm font-semibold">Full name
+                      <input className={`${inputCls} mt-1`} value={form.name} onChange={e => set('name', e.target.value)} autoComplete="name" enterKeyHint="next" />
+                      {errors.name && <p role="alert" className="mt-1 text-sm font-normal text-red-600">{errors.name}</p>}
+                    </label>
+                    <div className="grid gap-4 sm:grid-cols-2">
+                      <label className="block text-sm font-semibold">WhatsApp / mobile number
+                        <input type="tel" inputMode="tel" className={`${inputCls} mt-1`} value={form.phone} onChange={e => set('phone', e.target.value)} autoComplete="tel" placeholder="+91" enterKeyHint="next" />
+                        {errors.phone && <p role="alert" className="mt-1 text-sm font-normal text-red-600">{errors.phone}</p>}
+                      </label>
+                      <label className="block text-sm font-semibold">Email
+                        <input type="email" inputMode="email" className={`${inputCls} mt-1`} value={form.email} onChange={e => set('email', e.target.value)} autoComplete="email" enterKeyHint="next" />
+                        {errors.email && <p role="alert" className="mt-1 text-sm font-normal text-red-600">{errors.email}</p>}
+                      </label>
+                    </div>
+                    <label className="block text-sm font-semibold">Additional requirements (optional)
+                      <textarea rows={2} className={`${inputCls} mt-1`} value={form.requirements} onChange={e => set('requirements', e.target.value)} placeholder="Pool size, available space, finish or special requirements" />
+                    </label>
+                    <label className="flex cursor-pointer items-start gap-3 text-sm">
+                      <input type="checkbox" className="mt-0.5 h-5 w-5 shrink-0 accent-[#0a5c86]" checked={form.consent} onChange={e => set('consent', e.target.checked)} />
+                      <span>I agree that Crystal Pools may contact me by WhatsApp and email about my enquiry. Your details are used only to respond to this enquiry.</span>
+                    </label>
+                    {errors.consent && <p role="alert" className="text-sm text-red-600">{errors.consent}</p>}
+                    {status === 'error' && <p role="alert" className="text-sm text-red-600">We could not send your enquiry. Please try again, or call us on {settings.phone}.</p>}
+                  </>}
+                </div>
+                <div className="flex shrink-0 gap-3 border-t border-slate-200 bg-white px-5 pt-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] sm:px-6 sm:pb-4">
+                  {step === 2 && <button type="button" onClick={() => { setErrors({}); setStep(1); }} className="inline-flex shrink-0 items-center justify-center rounded-md border-2 border-[#0a5c86] px-5 py-3.5 font-bold text-[#0a5c86] transition hover:bg-[#0a5c86]/5">← Back</button>}
+                  <button type="submit" disabled={status === 'saving'} className={`${GOLD_BTN} min-w-0 flex-1 px-4 py-3.5 disabled:opacity-60`}>{step === 1 ? 'Continue →' : status === 'saving' ? 'Sending…' : <><span className="sm:hidden">Request My Quote</span><span className="hidden sm:inline">Request My Custom Quote</span></>}</button>
+                </div>
               </form>
             )}
           </div>
