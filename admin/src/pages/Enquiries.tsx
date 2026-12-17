@@ -118,7 +118,9 @@ function LeadDetail({ lead, onClose, onSaved, onDeleted }: {
         <dl className="grid gap-4 sm:grid-cols-2 text-sm">
           <div>
             <dt className="text-slate-500">Email</dt>
-            <dd><a href={`mailto:${lead.email}`} className="inline-flex items-center gap-1.5 text-brand-blue hover:underline"><Mail className="w-3.5 h-3.5" />{lead.email}</a></dd>
+            <dd>{lead.email
+              ? <a href={`mailto:${lead.email}`} className="inline-flex items-center gap-1.5 text-brand-blue hover:underline"><Mail className="w-3.5 h-3.5" />{lead.email}</a>
+              : <span className="text-slate-400">Not given</span>}</dd>
           </div>
           <div>
             <dt className="text-slate-500">Phone</dt>
@@ -306,7 +308,7 @@ export default function Enquiries() {
                       {lead.project_type && <div className="text-xs text-slate-400">{lead.project_type}</div>}
                     </td>
                     <td className="px-5 py-3 text-slate-600">
-                      <div>{lead.email}</div>
+                      <div>{lead.email || <span className="text-slate-400">No email</span>}</div>
                       {lead.phone && <div className="text-xs text-slate-400">{lead.phone}</div>}
                     </td>
                     <td className="px-5 py-3 text-slate-600 hidden lg:table-cell max-w-xs">
