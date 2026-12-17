@@ -90,7 +90,7 @@ export default function ReadymadeLanding() {
     const e: Record<string, string> = {};
     if (!form.budget) e.budget = 'Choose an estimated budget.';
     if (form.name.trim().length < 2) e.name = 'Enter your full name.';
-    if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) e.email = 'Enter a valid email address.';
+    if (form.email.trim() && !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(form.email.trim())) e.email = 'Enter a valid email address, or leave it blank.';
     if (form.phone.replace(/\D/g, '').length < 10) e.phone = 'Enter a 10-digit mobile number.';
     if (!form.consent) e.consent = 'Tick to agree to WhatsApp and email follow-up, or call us instead.';
     setErrors(e);
@@ -105,7 +105,7 @@ export default function ReadymadeLanding() {
       `Project location: ${form.location.trim()}`,
       `Installation timeline: ${form.timeline}`,
       `Estimated budget: ${form.budget}`,
-      'WhatsApp and email follow-up agreed: yes',
+      form.email.trim() ? 'WhatsApp and email follow-up agreed: yes' : 'WhatsApp follow-up agreed: yes',
       `Source: ${source}`,
       form.requirements.trim() ? `Requirements: ${form.requirements.trim()}` : '',
     ].filter(Boolean).join('\n');
@@ -383,7 +383,7 @@ export default function ReadymadeLanding() {
                         <input type="tel" inputMode="tel" className={`${inputCls} mt-1`} value={form.phone} onChange={e => set('phone', e.target.value)} autoComplete="tel" placeholder="+91" enterKeyHint="next" />
                         {errors.phone && <p role="alert" className="mt-1 text-sm font-normal text-red-600">{errors.phone}</p>}
                       </label>
-                      <label className="block text-sm font-semibold">Email
+                      <label className="block text-sm font-semibold">Email <span className="font-normal text-slate-500">(optional)</span>
                         <input type="email" inputMode="email" className={`${inputCls} mt-1`} value={form.email} onChange={e => set('email', e.target.value)} autoComplete="email" enterKeyHint="next" />
                         {errors.email && <p role="alert" className="mt-1 text-sm font-normal text-red-600">{errors.email}</p>}
                       </label>
