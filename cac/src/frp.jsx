@@ -980,6 +980,7 @@ export function FrpPriceSettings({ ctx }) {
     <div className="fp-lines"><table><thead><tr><th>Jacuzzi system by seats (before GST)</th><th>Unit</th><th>Rate (₹)</th></tr></thead><tbody>{(frp.prices || []).filter(p => p.grp === 'jacuzzi').map(row)}</tbody></table></div>
     <div className="fp-lines"><table><thead><tr><th>Tiling: tile series and application (per sq ft, before GST)</th><th>Unit</th><th>Rate (₹)</th></tr></thead><tbody>{(frp.prices || []).filter(p => p.grp === 'styling').map(row)}</tbody></table></div>
     <div className="fp-lines"><table><thead><tr><th>Waterproofing (per sq ft, before GST)</th><th>Unit</th><th>Rate (₹)</th></tr></thead><tbody>{(frp.prices || []).filter(p => p.grp === 'waterproofing').map(row)}</tbody></table></div>
+    <div className="fp-lines"><table><thead><tr><th>Pool options added to the price (water descent per ft of height)</th><th>Unit</th><th>Rate (₹)</th></tr></thead><tbody>{(frp.prices || []).filter(p => p.grp === 'option').map(row)}</tbody></table></div>
     <div className="fp-lines"><table><thead><tr><th>Optional upgrades (blank shows “Price on request”)</th><th>Unit</th><th>Rate (₹)</th></tr></thead><tbody>{(frp.prices || []).filter(p => p.grp === 'upgrade').map(row)}</tbody></table></div>
     <h3 className="fp-form-title">Proposal terms</h3>
     <div className="form-grid fp-three">
