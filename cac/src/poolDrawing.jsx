@@ -23,7 +23,8 @@ export function PoolTopView({ p }) {
   const kids = e.kids || null, kidsSeparate = kids?.type === 'separate';
   const KL = kids ? Number(kids.lengthFt) : 0;
   const steps = Number(e.steps || 0), lights = Number(e.lights || 0), descents = Number(e.waterDescents || 0);
-  const sit = e.sitOut || null;
+  // Newer quotations list several sit outs; older ones have a single sit out
+  const sits = e.sitOuts?.length ? e.sitOuts : e.sitOut?.side ? [e.sitOut] : [];
   const totalL = L + (kidsSeparate ? KL : 0);
   const VW = 520, VH = 300, margin = 58;
   const sc = Math.min((VW - margin * 2) / totalL, (VH - margin * 2) / W);
@@ -31,18 +32,22 @@ export function PoolTopView({ p }) {
   const mx = x0 + (kidsSeparate ? KL * sc : 0);         // main pool left edge
   const pw = L * sc, ph = W * sc;
   const kw = KL * sc;                                    // kids pool width on the plan (its length)
-  const sitL = sit ? (Number(sit.lengthIn) / 12) * sc : 0, sitD = sit ? (Number(sit.widthIn) / 12) * sc : 0;
   const bulge = 16;
 
-  // Sit out sits on the chosen side (North = top, South = bottom, East = right, West = left)
-  let sitRect = null;
-  if (sit) {
-    const mid = (a, b) => (a + b) / 2;
-    if (sit.side === 'North') sitRect = [mid(mx, mx + pw) - sitL / 2, y0, sitL, sitD];
-    else if (sit.side === 'South') sitRect = [mid(mx, mx + pw) - sitL / 2, y0 + ph - sitD, sitL, sitD];
-    else if (sit.side === 'East') sitRect = [mx + pw - sitD, mid(y0, y0 + ph) - sitL / 2, sitD, sitL];
-    else sitRect = [mx, mid(y0, y0 + ph) - sitL / 2, sitD, sitL];
-  }
+  // Each sit out sits on its side (North = top, South = bottom, East = right, West = left).
+  // Several on one side are spaced evenly along it.
+  const sitRects = sits.map((sit, i) => {
+    const sitL = (Number(sit.lengthIn) / 12) * sc, sitD = (Number(sit.widthIn) / 12) * sc;
+    const onSide = sits.filter(s => s.side === sit.side);
+    const k = onSide.length, n = onSide.indexOf(sit);
+    const at = (a, b) => a + ((b - a) * (n + 1)) / (k + 1);   // centre of this sit out along the side
+    let r;
+    if (sit.side === 'North') r = [at(mx, mx + pw) - sitL / 2, y0, sitL, sitD];
+    else if (sit.side === 'South') r = [at(mx, mx + pw) - sitL / 2, y0 + ph - sitD, sitL, sitD];
+    else if (sit.side === 'East') r = [mx + pw - sitD, at(y0, y0 + ph) - sitL / 2, sitD, sitL];
+    else r = [mx, at(y0, y0 + ph) - sitL / 2, sitD, sitL];
+    return { key: i, side: sit.side, r };
+  });
 
   // Lights spread evenly along the inside of the pool wall
   const lightPts = [];
@@ -76,8 +81,8 @@ export function PoolTopView({ p }) {
         <line key={`st-${i}`} x1={mx + 6 + i * 8} y1={y0 + 10} x2={mx + 6 + i * 8} y2={y0 + ph - 10} className="pd-step" />
       ))}
 
-      {/* sit out */}
-      {sitRect && <rect x={sitRect[0]} y={sitRect[1]} width={sitRect[2]} height={sitRect[3]} className="pd-sitout" />}
+      {/* sit outs */}
+      {sitRects.map(({ key, r }) => <rect key={`so-${key}`} x={r[0]} y={r[1]} width={r[2]} height={r[3]} className="pd-sitout" />)}
 
       {/* water descents along the far wall */}
       {descents > 0 && Array.from({ length: descents }, (_, i) => (
@@ -90,7 +95,18 @@ export function PoolTopView({ p }) {
       <Dim x1={mx} y1={y0 + ph + 26} x2={mx + pw} y2={y0 + ph + 26} label={ftLabel(L)} tx={mx + pw / 2} ty={y0 + ph + 40} />
       <Dim x1={mx + pw + 24} y1={y0} x2={mx + pw + 24} y2={y0 + ph} label={ftLabel(W)} tx={mx + pw + 38} ty={y0 + ph / 2} rotate={-90} />
       {kids && <Dim x1={x0} y1={y0 - 18} x2={x0 + kw} y2={y0 - 18} label={`Kids ${ftLabel(KL)}`} tx={x0 + kw / 2} ty={y0 - 24} />}
-      {sit && <text x={sitRect[0] + sitRect[2] / 2} y={sitRect[1] - 4} textAnchor="middle" className="pd-note">Sit out {sit.side}</text>}
+      {sitRects.map(({ key, side, r }) => {
+        // North and South labels sit above the sit out, as before; East and West labels go beside it,
+        // inside the pool, so they stay clear of the width line
+        const pos = side === 'East' ? { x: r[0] - 4, y: r[1] + r[3] / 2 + 3, anchor: 'end' }
+          : side === 'West' ? { x: r[0] + r[2] + 4, y: r[1] + r[3] / 2 + 3, anchor: 'start' }
+          : { x: r[0] + r[2] / 2, y: r[1] - 4, anchor: 'middle' };
+        return (
+          <text key={`sot-${key}`} x={pos.x} y={pos.y} textAnchor={pos.anchor} className="pd-note">
+            {sitRects.length > 1 ? `Sit out ${key + 1}` : `Sit out ${side}`}
+          </text>
+        );
+      })}
     </svg>
   );
 }

@@ -23,6 +23,49 @@ test('FRP: sit out is North, South, East or West, with length × width × height
   await assert.rejects(ctx.rpc('sales', 'submit_frp_requirement', { p_values: frp({ sit_out: { enabled: true, side: 'Left' } }) }), /North, South, East or West/);
 });
 
+test('FRP: up to 4 sit outs, any sides, each taking its area and volume out of the pool', async t => {
+  const ctx = await setup(t);
+  const none = await ctx.rpc('sales', 'submit_frp_requirement', { p_values: frp({}) });
+  const sit_outs = [
+    { side: 'North', length_in: 24, width_in: 18, height_in: 16 },
+    { side: 'North', length_in: 36, width_in: 24, height_in: 18 },
+    { side: 'East', length_in: 18, width_in: 18, height_in: 18 },
+  ];
+  const r = await ctx.rpc('sales', 'submit_frp_requirement', { p_values: frp({ sit_outs }) });
+  assert.deepEqual(r.requirement.details.sit_outs, sit_outs);
+  assert.deepEqual(r.requirement.details.sit_out, sit_outs[0]);   // first one, for older readers
+  // 2×1.5 + 3×2 + 1.5×1.5 = 11.25 sq ft out of the pool
+  const sitFt2 = 3 + 6 + 2.25;
+  const a = none.quote.proposal.pool, b = r.quote.proposal.pool;
+  assert.equal(Math.round((a.area_sqft - b.area_sqft) * 100) / 100, sitFt2);
+  assert.ok(b.volume_l < a.volume_l);
+  assert.equal(r.quote.proposal.equipment.sit_outs.length, 3);
+  // Defaults: 18 in each way when a size is left out
+  const d = await ctx.rpc('sales', 'submit_frp_requirement', { p_values: frp({ sit_outs: [{ side: 'South' }] }) });
+  assert.deepEqual(d.requirement.details.sit_outs, [{ side: 'South', length_in: 18, width_in: 18, height_in: 18 }]);
+  // Limits
+  const five = Array.from({ length: 5 }, () => ({ side: 'West', length_in: 12, width_in: 12, height_in: 12 }));
+  await assert.rejects(ctx.rpc('sales', 'submit_frp_requirement', { p_values: frp({ sit_outs: five }) }), /at most 4 sit outs/);
+  await assert.rejects(ctx.rpc('sales', 'submit_frp_requirement', { p_values: frp({ sit_outs: [{ side: 'Up' }] }) }), /North, South, East or West/);
+  // The 12 ft wide pool: three 60 in sit outs on the West side are 15 ft, too long for that side
+  const tooLong = Array.from({ length: 3 }, () => ({ side: 'West', length_in: 60, width_in: 12, height_in: 12 }));
+  await assert.rejects(ctx.rpc('sales', 'submit_frp_requirement', { p_values: frp({ sit_outs: tooLong }) }), /West side are 15 ft long in total/);
+  // No sit outs
+  const empty = await ctx.rpc('sales', 'submit_frp_requirement', { p_values: frp({ sit_outs: [] }) });
+  assert.deepEqual(empty.requirement.details.sit_outs, []);
+  assert.equal(empty.requirement.details.sit_out, null);
+  assert.equal(empty.quote.total, none.quote.total);
+});
+
+test('FRP: a requirement with the older single sit out still works', async t => {
+  const ctx = await setup(t);
+  const one = { side: 'North', length_in: 24, width_in: 18, height_in: 16 };
+  const r = await ctx.rpc('sales', 'submit_frp_requirement', { p_values: frp({ sit_out: { enabled: true, ...one } }) });
+  assert.deepEqual(r.requirement.details.sit_outs, [one]);
+  const off = await ctx.rpc('sales', 'submit_frp_requirement', { p_values: frp({ sit_out: { enabled: false, side: 'North' } }) });
+  assert.deepEqual(off.requirement.details.sit_outs, []);
+});
+
 test('FRP: kids pool width is the main pool width, and its height cannot be more than the main depth', async t => {
   const ctx = await setup(t);
   const kids = { enabled: true, type: 'separate', length_ft: 10, width_ft: 6, height_ft: 3, colour: 'Light blue' };

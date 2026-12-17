@@ -289,3 +289,9 @@ body.fp-open{overflow:hidden}
 .pd-pair .pd-svg{height:86px}
 .pd-pair .pd-svg{height:130px}
 .pd-pair{margin:18px 0 0}
+
+/* Sit outs: one row per sit out, with remove and add links */
+.fp-sitout{margin-bottom:10px;padding-bottom:10px;border-bottom:1px dashed #dfe5df}
+.fp-sitout-remove{align-self:end;min-height:39px;color:#a04a3a}
+.fp-sitout-add{align-self:end;min-height:39px;display:flex;align-items:center}
+.fp-sitout-add .text-button{font-size:12px}

@@ -377,7 +377,7 @@ const str = v => (v == null ? '' : String(v));
 const blankDetails = () => ({
   lengthFt: '', widthFt: '', depthFt: '4.5', tileColour: 'Dark blue', tileSizeIn: '2',
   kidsEnabled: false, kidsType: 'integrated', kidsLengthFt: '', kidsWidthFt: '', kidsHeightFt: '', kidsColour: 'Dark blue',
-  sitOutEnabled: false, sitOutSide: 'West', sitOutLengthIn: '18', sitOutWidthIn: '18', sitOutHeightIn: '18',
+  sitOuts: [],
   steps: '0', waterDescents: '0', waterDescentFt: '1', special: [], robotCleaner: false, fountain: 'none', jacuzziSeats: 'none',
   upgrades: [...DEFAULT_UPGRADES], notes: '',
 });
@@ -388,7 +388,10 @@ const fromSaved = d => ({
   tileColour: d.tileColour || 'Dark blue', tileSizeIn: str(d.tileSizeIn ?? '2'),
   kidsEnabled: !!d.kids?.type, kidsType: d.kids?.type || 'integrated', kidsLengthFt: str(d.kids?.lengthFt), kidsWidthFt: str(d.kids?.widthFt),
   kidsHeightFt: str(d.kids?.heightFt), kidsColour: d.kids?.colour || 'Dark blue',
-  sitOutEnabled: !!d.sitOut?.side, sitOutSide: d.sitOut?.side || 'West', sitOutLengthIn: str(d.sitOut?.lengthIn ?? '18'), sitOutWidthIn: str(d.sitOut?.widthIn ?? '18'), sitOutHeightIn: str(d.sitOut?.heightIn ?? '18'),
+  // Newer requirements carry a list of sit outs; older ones a single sit out
+  sitOuts: (d.sitOuts?.length ? d.sitOuts : d.sitOut?.side ? [d.sitOut] : []).map(s => ({
+    side: s.side || 'West', lengthIn: str(s.lengthIn ?? '18'), widthIn: str(s.widthIn ?? '18'), heightIn: str(s.heightIn ?? '18'),
+  })),
   steps: str(d.steps ?? '0'), waterDescents: str(d.waterDescents ?? '0'), waterDescentFt: str(d.waterDescentFt ?? '1'), special: d.special || [], robotCleaner: !!d.robotCleaner,
   fountain: d.fountain || 'none', jacuzziSeats: str(d.jacuzziSeats ?? 'none'), upgrades: d.upgrades || [], notes: d.notes || '',
 });
@@ -396,7 +399,7 @@ const fromSaved = d => ({
 const buildDetails = d => ({
   lengthFt: d.lengthFt, widthFt: d.widthFt, depthFt: d.depthFt || null, tileColour: d.tileColour, tileSizeIn: d.tileSizeIn,
   kids: d.kidsEnabled ? { enabled: true, type: d.kidsType, lengthFt: d.kidsLengthFt, widthFt: d.widthFt, heightFt: d.kidsHeightFt, colour: d.kidsColour } : { enabled: false },
-  sitOut: d.sitOutEnabled ? { enabled: true, side: d.sitOutSide, lengthIn: d.sitOutLengthIn || '18', widthIn: d.sitOutWidthIn || '18', heightIn: d.sitOutHeightIn || '18' } : { enabled: false },
+  sitOuts: (d.sitOuts || []).map(s => ({ side: s.side, lengthIn: s.lengthIn || '18', widthIn: s.widthIn || '18', heightIn: s.heightIn || '18' })),
   steps: d.steps || '0', waterDescents: d.waterDescents || '0', waterDescentFt: d.waterDescents !== '0' ? d.waterDescentFt : null, special: d.special || [], robotCleaner: !!d.robotCleaner,
   fountain: d.fountain || 'none', jacuzziSeats: d.jacuzziSeats || 'none', upgrades: d.upgrades || [], notes: d.notes || null,
 });
@@ -582,14 +585,25 @@ function RequirementForm({ ctx, requirement, close, onSaved }) {
       {details.kidsEnabled && <p className="muted small-text">{details.kidsType === 'separate' ? 'A separate kids pool has its own skimmer, drain, inlet and light.' : 'An integrated kids pool shares the main pool, with one extra light for it.'}</p>}
 
       <h3 className="fp-form-title">Sit out and steps</h3>
+      {/* Up to 4 sit outs, each with its own side and size; two can share a side */}
+      {details.sitOuts.map((s, i) => {
+        const setS = (k, v) => setD('sitOuts', details.sitOuts.map((x, j) => j === i ? { ...x, [k]: v } : x));
+        return (
+          <div className="form-grid fp-three fp-sitout" key={i}>
+            <label>Sit out {i + 1}: side<select value={s.side} onChange={ev => setS('side', ev.target.value)}>{['North', 'South', 'East', 'West'].map(x => <option key={x}>{x}</option>)}</select></label>
+            <label>Length (in)<input type="number" min="6" max="72" value={s.lengthIn} onChange={ev => setS('lengthIn', ev.target.value)}/></label>
+            <label>Width (in)<input type="number" min="6" max="72" value={s.widthIn} onChange={ev => setS('widthIn', ev.target.value)}/></label>
+            <label>Height (in)<input type="number" min="6" max="36" value={s.heightIn} onChange={ev => setS('heightIn', ev.target.value)}/></label>
+            <button type="button" className="text-button fp-sitout-remove" onClick={() => setD('sitOuts', details.sitOuts.filter((_, j) => j !== i))}>Remove sit out {i + 1}</button>
+          </div>
+        );
+      })}
       <div className="form-grid fp-three">
-        <label>Sit out?<select value={details.sitOutEnabled ? 'yes' : 'no'} onChange={ev => setD('sitOutEnabled', ev.target.value === 'yes')}><option value="no">No</option><option value="yes">Yes</option></select></label>
-        {details.sitOutEnabled && <>
-          <label>Side of the sit out<select value={details.sitOutSide} onChange={ev => setD('sitOutSide', ev.target.value)}>{['North', 'South', 'East', 'West'].map(s => <option key={s}>{s}</option>)}</select></label>
-          <label>Sit out length (in)<input type="number" min="6" max="72" value={details.sitOutLengthIn} onChange={ev => setD('sitOutLengthIn', ev.target.value)}/></label>
-          <label>Sit out width (in)<input type="number" min="6" max="72" value={details.sitOutWidthIn} onChange={ev => setD('sitOutWidthIn', ev.target.value)}/></label>
-          <label>Sit out height (in)<input type="number" min="6" max="36" value={details.sitOutHeightIn} onChange={ev => setD('sitOutHeightIn', ev.target.value)}/></label>
-        </>}
+        <div className="fp-sitout-add">
+          {details.sitOuts.length < 4
+            ? <button type="button" className="text-button" onClick={() => setD('sitOuts', [...details.sitOuts, { side: 'West', lengthIn: '18', widthIn: '18', heightIn: '18' }])}>+ Add {details.sitOuts.length ? 'another sit out' : 'a sit out'}</button>
+            : <span className="muted small-text">4 sit outs is the most for one pool.</span>}
+        </div>
         <label>Number of steps (1 ft × 1 ft each)<input type="number" min="0" max="10" step="1" value={details.steps} onChange={ev => setD('steps', ev.target.value)}/></label>
       </div>
 
