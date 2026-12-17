@@ -204,6 +204,7 @@ body.fp-open{overflow:hidden}
 .fp-terms{margin-top:28px;background:var(--sky);border-radius:12px;padding:14px 20px}
 .fp-terms small{font-size:9.5px;font-weight:800;color:var(--blue);letter-spacing:.4px}
 .fp-terms p{font-size:10.3px;line-height:1.6;color:var(--grey);margin-top:6px}
+.fp-terms ol{font-size:10.3px;line-height:1.6;color:var(--grey);margin:6px 0 0;padding-left:16px}
 .fp-terms b{color:var(--navy)}
 .fp-ready{margin-top:22px;border-radius:5px;background:linear-gradient(135deg,#0b2557 0%,#0c3f7c 55%,#0f6aa5 100%);color:#fff;padding:20px 20px 20px 28px;display:grid;grid-template-columns:1fr 262px;gap:24px;align-items:center;min-height:181px}
 .fp-ready h4{font-size:21px;font-weight:800}
@@ -289,3 +290,9 @@ body.fp-open{overflow:hidden}
 .pd-pair .pd-svg{height:86px}
 .pd-pair .pd-svg{height:130px}
 .pd-pair{margin:18px 0 0}
+
+/* Sit outs: one row per sit out, with remove and add links */
+.fp-sitout{margin-bottom:10px;padding-bottom:10px;border-bottom:1px dashed #dfe5df}
+.fp-sitout-remove{align-self:end;min-height:39px;color:#a04a3a}
+.fp-sitout-add{align-self:end;min-height:39px;display:flex;align-items:center}
+.fp-sitout-add .text-button{font-size:12px}

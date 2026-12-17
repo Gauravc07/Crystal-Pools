@@ -386,10 +386,16 @@ test('kids pool, sit out, steps, the 50,000 litre rule and V numbering', async t
   assert.deepEqual([big.quote.proposal.equipment.filter, big.quote.proposal.equipment.pump_hp, big.quote.proposal.equipment.hose_m], ['650', 2, 11]);
   assert.ok(big.quote.lines.some(l => l.code === 'filtration_650' && l.amount === 165000));
 
-  // Water descents and a fountain are recorded and listed as upgrades
-  const extras = await ctx.rpc('sales', 'submit_frp_requirement', { p_values: withDetails({ water_descents: 2, water_descent_ft: 3, fountain: 'lion', robot_cleaner: true, special: ['Jacuzzi 4-seater'] }) });
+  // Water descents, the fountain and the robotic cleaner are priced in the total (once the office has
+  // prices for them); the chosen fountain and robot are not listed as optional upgrades as well.
+  const withExtras = withDetails({ water_descents: 2, water_descent_ft: 3, fountain: 'lion', robot_cleaner: true, special: ['Jacuzzi 4-seater'] });
+  await assert.rejects(ctx.rpc('sales', 'submit_frp_requirement', { p_values: withExtras }), /no rate for (Water descent|FRP Singapore Lion)/);
+  await ctx.rpc('commercial', 'save_frp_prices', { p_prices: [{ code: 'water_descent', rate: '10000' }, { code: 'lion', rate: '35000' }] });
+  const extras = await ctx.rpc('sales', 'submit_frp_requirement', { p_values: withExtras });
   assert.equal(extras.quote.proposal.equipment.water_descents, 2);
-  assert.ok(extras.quote.proposal.upgrades.some(u => u.code === 'lion') && extras.quote.proposal.upgrades.some(u => u.code === 'robot_cleaner'));
+  const line = code => extras.quote.lines.find(l => l.code === code)?.amount;
+  assert.deepEqual([line('water_descent'), line('pump_1_5'), line('lion'), line('robot_cleaner')], [60000, 24500, 35000, 90000]);   // 2 × 3 ft × ₹10,000
+  assert.ok(!extras.quote.proposal.upgrades.some(u => ['lion', 'robot_cleaner'].includes(u.code)));
   await assert.rejects(ctx.rpc('sales', 'submit_frp_requirement', { p_values: withDetails({ water_descents: 5 }) }), /between 0 and 4/);
 
   // Later versions are V2, V3 ...
