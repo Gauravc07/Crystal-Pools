@@ -16,6 +16,7 @@ const PASSWORD = 'cac-test-password';
 console.log('Preparing the sandbox database (all migrations, one login per role)…');
 const { db, one } = await setup(null);
 await db.query(`select cac.ensure_staff('sagar@cac.test', 'Sagar Kale', 'field', $1)`, [PASSWORD]);
+await db.query(`select cac.ensure_staff('bath@cac.test', 'Bath Team', 'bathtub', $1)`, [PASSWORD]);
 await db.query(`update cac.staff set must_change_password = false`);
 
 // ── Supabase stand-in (Auth and RPC) ───────────────────────────────────────
@@ -76,6 +77,7 @@ CAC sandbox is running at ${appUrl}
 
 Sign in with any of these (password for all: ${PASSWORD}):
   Field staff (customer visits)   sagar@cac.test
+  Bath tubs (bath tub team)       bath@cac.test
   Admin                           admin@cac.test
   Commercial (prices, approval)   commercial@cac.test
   Sales                           sales@cac.test

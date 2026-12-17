@@ -27,7 +27,10 @@ const list = items => items.length < 2 ? items.join('') : `${items.slice(0, -1).
 const upper = s => s.charAt(0).toUpperCase() + s.slice(1);
 const many = (n, one, more = `${one}s`) => n === 1 ? one : `${n} ${more}`;
 const sizeOf = pool => `${ft(pool.lengthFt)} × ${ft(pool.widthFt)} ft`;
+const bathTubCount = items => items.filter(i => ['massage', 'plain'].includes(i.grp)).reduce((n, i) => n + Number(i.qty), 0);
+const bathSummary = items => { const n = bathTubCount(items); return n ? `Bath tubs · ${n} tub${n === 1 ? '' : 's'}` : `Bath tubs · ${items.length} item${items.length === 1 ? '' : 's'}`; };
 const systemLabel = p => p.product === 'jacuzzi' ? `Jacuzzi system · ${p.system.seats}-seater`
+  : p.product === 'bath_tub' ? bathSummary(p.bath.items)
   : p.product === 'equipment' ? `Equipment · ${p.lines.length} item${p.lines.length === 1 ? '' : 's'}`
   : p.product === 'consultancy' ? `Consultancy · ${p.consultancy.audienceName}`
   : p.product === 'waterproofing' ? `Waterproofing · ${num(p.waterproofing.areaSqft)} sq ft`
@@ -158,9 +161,13 @@ function stylingQuoteFields(p) {
     ['Finish', stylingFinishText({ series: s.series, finish: s.finish, colour: s.colour, mix: s.mix })]];
 }
 
-export const isField = state => state.user.role === 'field';
+// Field staff and the bath tub team see only their own requirements and approved quotations
+export const isField = state => ['field', 'bathtub'].includes(state.user.role);
+const isBathTeam = state => state.user.role === 'bathtub';
 const canPrice = state => ['admin', 'commercial'].includes(state.user.role);
-const canRequire = state => ['admin', 'sales', 'commercial', 'field'].includes(state.user.role);
+const canRequire = state => ['admin', 'sales', 'commercial', 'field', 'bathtub'].includes(state.user.role);
+export const BATH_GROUPS = [['massage', 'Massage bath tubs'], ['plain', 'Bath tubs (without panels and coupling)'], ['accessory', 'Bath tub accessories'], ['steam', 'Steam generators'], ['pump', 'Pressure pumps']];
+const bathLabel = b => [b.name, b.size, b.kind].filter(Boolean).join(' · ');
 
 const REQ_STATUS = { submitted: ['Waiting for approval', 'amber'], returned: ['Sent back', 'red'], approved: ['Approved', 'green'] };
 const QUOTE_STATUS = { draft: ['Waiting for approval', 'amber'], approved: ['Approved', 'green'], returned: ['Sent back', 'red'], superseded: ['Superseded', undefined] };
@@ -185,6 +192,12 @@ function equipSheetFields(d) {
 function consultSheetFields(d) {
   return [['Format', d.audience === 'architect' ? 'Architects' : 'End user'], ['Project', d.project], ['Consultancy price', `${inr(d.price)} + GST`]];
 }
+function bathSheetFields(d) {
+  return [['Items', (d.items || []).map(i => `${i.qty} × ${i.code}`).join(', ')], d.colour && ['Colour and texture', d.colour]].filter(Boolean);
+}
+function bathQuoteFields(p) {
+  return [['Items', p.bath.items.map(l => `${l.qty} × ${l.name}`).join(', ')], p.bath.colour && ['Colour and texture', p.bath.colour]].filter(Boolean);
+}
 function equipQuoteFields(p) {
   return [['Items', p.lines.map(l => `${l.qty} × ${l.name}`).join(', ')]];
 }
@@ -195,7 +208,7 @@ function SimpleSteps({ quote }) {
   const p = quote.proposal;
   return <ol className="fp-steps">
     <li><strong>Read the requirement</strong><span>{p.requirementNumber} from {p.preparedBy?.name || 'staff'}.</span></li>
-    <li><strong>Priced it</strong><span>{p.product === 'equipment' ? 'Each item priced by its quantity.' : 'The consultancy price entered for this quotation.'} Total {inr(quote.total)} + GST.</span></li>
+    <li><strong>Priced it</strong><span>{p.product === 'equipment' || p.product === 'bath_tub' ? 'Each item priced by its quantity.' : 'The consultancy price entered for this quotation.'} Total {inr(quote.total)} + GST.</span></li>
     <li><strong>Drafted the quotation</strong><span>{quote.reference}.</span></li>
   </ol>;
 }
@@ -217,6 +230,42 @@ function EquipmentDocument({ quote }) {
       </tbody></table>
       {p.equipment?.notes && <p className="fp-hsub">Notes: {p.equipment.notes}</p>}
       <div className="fp-terms"><small>TERMS</small><p>GST is extra at actual. Freight, packing and insurance are extra at actuals. Payment: 100% advance along with the order. Quoted prices are valid until {fullDay(quote.validTill)}.</p></div>
+      <footer className="fp-foot"><div><span>{c.name} · {c.address}</span><strong>Call {c.phone} · {c.email}</strong></div><span>Ref {quote.reference}</span></footer>
+      {draft && <div className="fp-draft">DRAFT · NOT YET APPROVED</div>}
+    </section>
+  </div>;
+}
+
+// The bath tub quotation: the Cresta price list items with quantities, the terms from the price list.
+function BathTubDocument({ quote }) {
+  const p = quote.proposal, c = p.terms.company, b = p.bath, draft = quote.status !== 'approved';
+  const massage = b.items.some(i => i.grp === 'massage'), plain = b.items.some(i => i.grp === 'plain');
+  return <div className="fp-doc">
+    <section className="fp-page">
+      <header className="fp-head"><span className="fp-logo"><img src={logoUrl} alt="Crystal Pools"/></span><div><h2>Bath tub quotation</h2><p>{quote.reference} · {day(quote.quoteDate)}</p></div><aside><b>BATH TUBS</b><span>Prepared for {p.customer.name} · {p.customer.location}</span></aside></header>
+      <table className="st-table"><tbody>
+        <tr><th>Customer</th><td>{p.customer.name} · {p.customer.phone}</td></tr>
+        <tr><th>Site</th><td>{p.customer.location}{p.customer.address ? ` · ${p.customer.address}` : ''}</td></tr>
+        {b.colour && <tr><th>Colour and texture</th><td>{b.colour}</td></tr>}
+        <tr><th>Valid till</th><td>{day(quote.validTill)}</td></tr>
+      </tbody></table>
+      <table className="st-table eq-items"><thead><tr><th>Item</th><th>Size and type</th><th>Qty</th><th>Rate (₹)</th><th>Amount (₹)</th></tr></thead><tbody>
+        {b.items.map(l => <tr key={l.code}><td>{l.name}</td><td>{[l.size, l.kind].filter(Boolean).join(' · ')}</td><td>{num(l.qty)}</td><td>{rupees(l.rate)}</td><td>{rupees(l.amount)}</td></tr>)}
+        {p.discount > 0 && <><tr><th colSpan={4}>Sum of items</th><td>{rupees(p.subtotal)}</td></tr><tr><th colSpan={4}>Discount</th><td>−{rupees(p.discount)}</td></tr></>}
+        <tr><th colSpan={4}>Total before GST</th><td><b>{inr(quote.total)}</b></td></tr>
+      </tbody></table>
+      {massage && <p className="fp-hsub">Every massage bath tub includes {b.massageIncludes}.</p>}
+      {plain && <p className="fp-hsub">Bath tubs are priced without panels and coupling unless they are listed above.</p>}
+      {b.notes && <p className="fp-hsub">Notes: {b.notes}</p>}
+      <div className="fp-terms"><small>TERMS</small><ol>
+        <li>GST at 18% and transport are extra.</li>
+        <li>Payment: {b.payment.map((s, i) => `${s.percent}% ${s.stage.toLowerCase()} (${inr(quote.payments[i]?.amount ?? 0)})`).join(', ')}.</li>
+        <li>Delivery: {b.delivery.charAt(0).toLowerCase() + b.delivery.slice(1)}.</li>
+        <li>Installation of the bath tubs by our team. Plumbing connections and the electrical connection at the tub are in the client's scope.</li>
+        <li>Warranty: {b.warranty}.</li>
+        <li>Colour and texture as per the client's selection.</li>
+        <li>Quoted prices are valid until {fullDay(quote.validTill)}.</li>
+      </ol></div>
       <footer className="fp-foot"><div><span>{c.name} · {c.address}</span><strong>Call {c.phone} · {c.email}</strong></div><span>Ref {quote.reference}</span></footer>
       {draft && <div className="fp-draft">DRAFT · NOT YET APPROVED</div>}
     </section>
@@ -312,7 +361,7 @@ export function RequirementsPage({ ctx, search }) {
       empty={reqs.length ? ['Nothing here.', 'Change the tab or the search.'] : ['No requirements yet.', field ? 'After a customer visit, tap New requirement and fill in the FRP pool details.' : 'Requirements from customer visits appear here with their quotation.']}
       render={x => {
         const quote = quotes.find(v => v.id === x.quoteId), d = x.details;
-        return [cell(<button type="button" className="record-link">{x.customerName}</button>, `${x.number} · ${x.location}`), x.type === 'equipment' ? `Equipment · ${(d.items || []).length} item${(d.items || []).length === 1 ? '' : 's'}` : x.type === 'consultancy' ? `Consultancy · ${d.audience === 'architect' ? 'architects' : 'end user'}` : x.type === 'waterproofing' ? `Waterproofing · ${ft(d.lengthFt)} × ${ft(d.breadthFt)} ft` : x.type === 'styling' ? `Tiling ${d.work === 'application' ? 'application' : 'supply'} · ${seriesLabel(d.series)}` : x.type === 'jacuzzi_system' ? `Jacuzzi system · ${d.seats}-seater` : `FRP ·${ft(d.lengthFt)} × ${ft(d.widthFt)} × ${ft(d.depthFt)} ft`,
+        return [cell(<button type="button" className="record-link">{x.customerName}</button>, `${x.number} · ${x.location}`), x.type === 'bath_tub' ? `Bath tubs · ${(d.items || []).length} item${(d.items || []).length === 1 ? '' : 's'}` : x.type === 'equipment' ? `Equipment · ${(d.items || []).length} item${(d.items || []).length === 1 ? '' : 's'}` : x.type === 'consultancy' ? `Consultancy · ${d.audience === 'architect' ? 'architects' : 'end user'}` : x.type === 'waterproofing' ? `Waterproofing · ${ft(d.lengthFt)} × ${ft(d.breadthFt)} ft` : x.type === 'styling' ? `Tiling ${d.work === 'application' ? 'application' : 'supply'} · ${seriesLabel(d.series)}` : x.type === 'jacuzzi_system' ? `Jacuzzi system · ${d.seats}-seater` : `FRP ·${ft(d.lengthFt)} × ${ft(d.widthFt)} × ${ft(d.depthFt)} ft`,
           ...(field ? [] : [takenBy(x), x.referredBy || '—']),
           quote ? cell(quote.reference, `${inr(quote.total)}${quote.status === 'approved' && quote.remark ? ' · remark from the office' : ''}`) : <span className="muted">{x.status === 'returned' ? 'Change and resubmit' : 'Prepared, waiting for approval'}</span>,
           <StatusBadge map={REQ_STATUS} status={x.status}/>, x.visitDate ? day(x.visitDate) : '—'];
@@ -346,9 +395,9 @@ function RequirementSheet({ ctx, requirement: x, close, edit, openQuote }) {
   const editable = canRequire(state) && (!field || mine);
   const officePrices = latest && !field ? officeEdits(latest) : [];
   const fields = [['Phone', x.phone], ['Email', x.email], ['Site location', x.location], ['Site address', x.address], ['Visit date', x.visitDate && day(x.visitDate)],
-    ['Taken by', state.users.find(u => u.id === x.createdBy)?.name], ['Referred by', x.referredBy], ...(x.type === 'jacuzzi_system' ? [['System', `Jacuzzi system · ${d.seats}-seater`]] : x.type === 'equipment' ? equipSheetFields(d) : x.type === 'consultancy' ? consultSheetFields(d) : x.type === 'waterproofing' ? waterproofSheetFields(d) : x.type === 'styling' ? stylingSheetFields(d) : [['Pool size', `${ft(d.lengthFt)} × ${ft(d.widthFt)} ft, ${ft(d.depthFt)} ft deep`]]),
-    ...(x.type === 'jacuzzi_system' || x.type === 'styling' || x.type === 'waterproofing' || x.type === 'equipment' || x.type === 'consultancy' ? [] : [['Tile print', `${d.tileColour}, ${d.tileSizeIn} × ${d.tileSizeIn} in`]]),
-    ...(x.type === 'jacuzzi_system' || x.type === 'styling' || x.type === 'waterproofing' || x.type === 'equipment' || x.type === 'consultancy' ? [] : [['Equipment', 'Set by the FRP quotation agent from the sales rules']]),
+    ['Taken by', state.users.find(u => u.id === x.createdBy)?.name], ['Referred by', x.referredBy], ...(x.type === 'jacuzzi_system' ? [['System', `Jacuzzi system · ${d.seats}-seater`]] : x.type === 'bath_tub' ? bathSheetFields(d) : x.type === 'equipment' ? equipSheetFields(d) : x.type === 'consultancy' ? consultSheetFields(d) : x.type === 'waterproofing' ? waterproofSheetFields(d) : x.type === 'styling' ? stylingSheetFields(d) : [['Pool size', `${ft(d.lengthFt)} × ${ft(d.widthFt)} ft, ${ft(d.depthFt)} ft deep`]]),
+    ...(x.type === 'jacuzzi_system' || x.type === 'styling' || x.type === 'waterproofing' || x.type === 'equipment' || x.type === 'consultancy' || x.type === 'bath_tub' ? [] : [['Tile print', `${d.tileColour}, ${d.tileSizeIn} × ${d.tileSizeIn} in`]]),
+    ...(x.type === 'jacuzzi_system' || x.type === 'styling' || x.type === 'waterproofing' || x.type === 'equipment' || x.type === 'consultancy' || x.type === 'bath_tub' ? [] : [['Equipment', 'Set by the FRP quotation agent from the sales rules']]),
     ['Quotation', x.directQuote ? 'Direct: approved at once, with no approval step' : null],
     ['Optional upgrades', (d.upgrades || []).map(code => state.frp?.prices?.find(p => p.code === code)?.name || code).join(', ') || 'None'],
     ['Notes', d.notes], ['Office prices', officePrices.join(' · ')]].filter(([, v]) => v);
@@ -369,16 +418,20 @@ function RequirementSheet({ ctx, requirement: x, close, edit, openQuote }) {
 
 // ── Requirement form ───────────────────────────────────────────────────────
 
-const SPECIAL_OPTIONS = ['Extra lights'];   // jacuzzi sizes are chosen in the Jacuzzi drop-down
+// Extra lights are chosen in their own drop-down and jacuzzi sizes in the Jacuzzi drop-down
+const SPECIAL_OPTIONS = [];
 const FOUNTAIN_OPTIONS = [['none', 'None'], ['lion', 'Singapore lion'], ['dolphin', 'Dolphin'], ['swan', 'Swan'], ['sea_horse', 'Sea horse']];
-const WATER_DESCENT_OPTIONS = ['0', '1', '2', '3', '4'];
+const WATER_DESCENT_OPTIONS = ['1', '2', '3', '4'];
+const EXTRA_LIGHT_OPTIONS = Array.from({ length: 11 }, (_, n) => String(n));
+// Each step is 1 ft high and 1 ft deep, so the number of steps is the depth in whole feet
+const autoSteps = depthFt => Math.min(10, Math.max(1, Math.floor(Number(depthFt) || 0)));
 const str = v => (v == null ? '' : String(v));
 
 const blankDetails = () => ({
   lengthFt: '', widthFt: '', depthFt: '4.5', tileColour: 'Dark blue', tileSizeIn: '2',
   kidsEnabled: false, kidsType: 'integrated', kidsLengthFt: '', kidsWidthFt: '', kidsHeightFt: '', kidsColour: 'Dark blue',
   sitOuts: [],
-  steps: '0', waterDescents: '0', waterDescentFt: '1', special: [], robotCleaner: false, fountain: 'none', jacuzziSeats: 'none',
+  stepsEnabled: false, waterDescents: '0', waterDescentFt: '1', extraLights: '0', special: [], robotCleaner: false, fountain: 'none', jacuzziSeats: 'none',
   upgrades: [...DEFAULT_UPGRADES], notes: '',
 });
 // Saved details (camel case from the server) back into the form
@@ -392,7 +445,8 @@ const fromSaved = d => ({
   sitOuts: (d.sitOuts?.length ? d.sitOuts : d.sitOut?.side ? [d.sitOut] : []).map(s => ({
     side: s.side || 'West', lengthIn: str(s.lengthIn ?? '18'), widthIn: str(s.widthIn ?? '18'), heightIn: str(s.heightIn ?? '18'),
   })),
-  steps: str(d.steps ?? '0'), waterDescents: str(d.waterDescents ?? '0'), waterDescentFt: str(d.waterDescentFt ?? '1'), special: d.special || [], robotCleaner: !!d.robotCleaner,
+  stepsEnabled: d.stepsEnabled ?? Number(d.steps) > 0, waterDescents: str(d.waterDescents ?? '0'), waterDescentFt: str(d.waterDescentFt ?? '1'),
+  extraLights: str(d.extraLights ?? '0'), special: (d.special || []).filter(s => s !== 'Extra lights'), robotCleaner: !!d.robotCleaner,
   fountain: d.fountain || 'none', jacuzziSeats: str(d.jacuzziSeats ?? 'none'), upgrades: d.upgrades || [], notes: d.notes || '',
 });
 // The form state as the server expects it (sent in snake case)
@@ -400,8 +454,11 @@ const buildDetails = d => ({
   lengthFt: d.lengthFt, widthFt: d.widthFt, depthFt: d.depthFt || null, tileColour: d.tileColour, tileSizeIn: d.tileSizeIn,
   kids: d.kidsEnabled ? { enabled: true, type: d.kidsType, lengthFt: d.kidsLengthFt, widthFt: d.widthFt, heightFt: d.kidsHeightFt, colour: d.kidsColour } : { enabled: false },
   sitOuts: (d.sitOuts || []).map(s => ({ side: s.side, lengthIn: s.lengthIn || '18', widthIn: s.widthIn || '18', heightIn: s.heightIn || '18' })),
-  steps: d.steps || '0', waterDescents: d.waterDescents || '0', waterDescentFt: d.waterDescents !== '0' ? d.waterDescentFt : null, special: d.special || [], robotCleaner: !!d.robotCleaner,
-  fountain: d.fountain || 'none', jacuzziSeats: d.jacuzziSeats || 'none', upgrades: d.upgrades || [], notes: d.notes || null,
+  stepsEnabled: !!d.stepsEnabled, waterDescents: d.waterDescents || '0', waterDescentFt: d.waterDescents !== '0' ? d.waterDescentFt : null,
+  extraLights: d.extraLights || '0', special: d.special || [], robotCleaner: !!d.robotCleaner,
+  fountain: d.fountain || 'none', jacuzziSeats: d.jacuzziSeats || 'none', notes: d.notes || null,
+  // A water descent in the pool is priced in the package, so it is not offered again as an optional upgrade
+  upgrades: (d.upgrades || []).filter(c => d.waterDescents === '0' || !c.startsWith('water_descent')),
 });
 
 function RequirementForm({ ctx, requirement, close, onSaved }) {
@@ -410,7 +467,32 @@ function RequirementForm({ ctx, requirement, close, onSaved }) {
     : { customerName: '', phone: '', email: '', location: '', address: '', visitDate: todayIso(), referredBy: '' });
   const [details, setDetails] = useState(() => requirement ? fromSaved(requirement.details) : blankDetails());
   const [preview, setPreview] = useState(null), [previewError, setPreviewError] = useState(''), [error, setError] = useState(''), [saving, setSaving] = useState(false);
-  const [type, setType] = useState(requirement?.type || 'frp_pool');
+  const [type, setType] = useState(requirement?.type || (isBathTeam(state) ? 'bath_tub' : 'frp_pool'));
+  const bathTub = type === 'bath_tub', bathList = state.bath || [];
+  const [bathItems, setBathItems] = useState(() => requirement?.type === 'bath_tub'
+    ? requirement.details.items.map(i => ({ code: i.code, qty: String(i.qty) })) : [{ code: '', qty: '1' }]);
+  const [bathColour, setBathColour] = useState(requirement?.type === 'bath_tub' ? requirement.details.colour || '' : '');
+  const setBathItem = (i, k, v) => setBathItems(old => old.map((x, n) => n === i ? { ...x, [k]: v } : x));
+  const bathOf = code => bathList.find(b => b.code === code);
+  const bathTotal = bathItems.reduce((sum, i) => sum + (bathOf(i.code) ? Number(bathOf(i.code).price) * (Number(i.qty) || 0) : 0), 0);
+  const bathCodes = bathItems.map(i => i.code).filter(Boolean);
+  const bathRepeated = bathCodes.length !== new Set(bathCodes).size;
+  const bathMain = bathItems.some(i => ['massage', 'plain', 'steam', 'pump'].includes(bathOf(i.code)?.grp));
+  const bathReady = bathItems.length > 0 && bathItems.every(i => i.code && Number(i.qty) >= 1 && Number(i.qty) <= 50) && !bathRepeated && bathMain;
+  const bathFields = <>
+    <h3 className="fp-form-title">Bath tubs and accessories (Cresta price list, December 2026)</h3>
+    {bathItems.map((it, i) => <div className="form-grid fp-three" key={i}>
+      <label className="wide">Item {i + 1}<select value={it.code} onChange={ev => setBathItem(i, 'code', ev.target.value)}><option value="">Choose a bath tub or item</option>
+        {BATH_GROUPS.map(([g, label]) => <optgroup key={g} label={label}>{bathList.filter(b => b.grp === g).map(b => <option key={b.code} value={b.code}>{`${bathLabel(b)} · ${inr(b.price)}`}</option>)}</optgroup>)}</select></label>
+      <label>Quantity<input type="number" min="1" max="50" step="1" value={it.qty} onChange={ev => setBathItem(i, 'qty', ev.target.value)}/></label>
+      <label className="fp-check">{bathItems.length > 1 && <Button type="button" onClick={() => setBathItems(old => old.filter((_, n) => n !== i))}>Remove</Button>}</label>
+    </div>)}
+    <div className="fp-actions"><Button type="button" onClick={() => setBathItems(old => [...old, { code: '', qty: '1' }])}><Plus size={14}/>Add an item</Button></div>
+    {bathItems.some(i => bathOf(i.code)?.grp === 'massage') && <p className="muted small-text">Every massage bath tub includes 6 massage jets and a spinal jet, a 1.5 HP imported motor, pneumatic on/off, a pressure control switch, a multi-colour underwater light, a dream pillow, pop-up coupling, and front and side panels.</p>}
+    {bathItems.some(i => bathOf(i.code)?.grp === 'plain') && <p className="muted small-text">Bath tubs are priced without panels and coupling. Add them as items if the customer wants them.</p>}
+    {bathRepeated && <p className="fp-issue warn">An item is chosen twice. Change its quantity instead.</p>}
+    <div className="form-grid"><label>Colour and texture (optional)<input maxLength={80} value={bathColour} onChange={ev => setBathColour(ev.target.value)} placeholder="e.g. Ivory, gloss"/></label></div>
+  </>;
   const jacuzzi = type === 'jacuzzi_system';
   const [seats, setSeats] = useState(requirement?.details?.seats ? String(requirement.details.seats) : '');
   const priceFor = n => (state.frp?.prices || []).find(p => p.code === `jacuzzi_${n}`)?.rate;
@@ -454,11 +536,12 @@ function RequirementForm({ ctx, requirement, close, onSaved }) {
     : { lengthFt: '', breadthFt: '', brickBat: false });
   const setWpField = (k, v) => setWp(old => ({ ...old, [k]: v }));
   const set = (k, v) => setValues(old => ({ ...old, [k]: v })), setD = (k, v) => setDetails(old => ({ ...old, [k]: v }));
-  const upgrades = (state.frp?.prices || []).filter(p => p.grp === 'upgrade' && !['lion', 'dolphin', 'swan', 'sea_horse', 'robot_cleaner', 'jacuzzi'].includes(p.code));
+  const upgrades = (state.frp?.prices || []).filter(p => p.grp === 'upgrade' && !['lion', 'dolphin', 'swan', 'sea_horse', 'robot_cleaner', 'jacuzzi'].includes(p.code)
+    && (details.waterDescents === '0' || !p.code.startsWith('water_descent')));
   const sized = details.lengthFt && details.widthFt && details.depthFt;
   // The live summary is the agent itself (preview_frp), run without saving.
   useEffect(() => {
-    if (jacuzzi || styling || waterproofing || equipment || consultancy || !sized) { setPreview(null); setPreviewError(''); return; }
+    if (jacuzzi || styling || waterproofing || equipment || consultancy || bathTub || !sized) { setPreview(null); setPreviewError(''); return; }
     let live = true;
     const timer = setTimeout(() => rpc('preview_frp', { p_details: toSnake(buildDetails(details)) })
       .then(result => { if (live) { setPreview(result); setPreviewError(''); } })
@@ -471,6 +554,7 @@ function RequirementForm({ ctx, requirement, close, onSaved }) {
       const imagePath = styling && styled.series === 'mural' && styled.imageFile ? await uploadStylingImage(styled.imageFile) : styled.imagePath;
       const result = await rpc('submit_frp_requirement',{ p_values: toSnake({ type, ...values, details: jacuzzi ? { seats: Number(seats), notes: details.notes } : styling ? stylingDetails(styled, imagePath) : waterproofing ? { lengthFt: wp.lengthFt, breadthFt: wp.breadthFt, brickBat: wp.brickBat }
   : equipment ? { items: equip.items.map(i => ({ code: i.code, qty: Number(i.qty) })), notes: details.notes }
+  : bathTub ? { items: bathItems.map(i => ({ code: i.code, qty: Number(i.qty) })), colour: bathColour, notes: details.notes }
   : consultancy ? { audience: cons.audience, project: cons.project, price: Number(cons.price), notes: details.notes } : buildDetails(details) }), p_id: requirement?.id || null });
       await refresh();
       notify(`Requirement ${result.requirement.number} saved. Quotation ${result.quote.reference} is ready: open it to print or save as PDF.`);
@@ -543,7 +627,8 @@ function RequirementForm({ ctx, requirement, close, onSaved }) {
   return <Sheet large title={requirement ? `Change ${requirement.number}` : 'New requirement'} eyebrow="AFTER A CUSTOMER VISIT" close={close}>
     <form onSubmit={submit} className="fp-form">
       <div className="form-grid">
-        <label className="wide">Category<select value={type} onChange={ev => setType(ev.target.value)} aria-label="Requirement type" disabled={!!requirement}><option value="frp_pool">FRP (fiberglass) pool</option><option value="styling">Tiling</option><option value="waterproofing">Waterproofing</option><option value="equipment">Equipment</option><option value="consultancy">Consultancy</option></select></label>
+        <label className="wide">Category<select value={type} onChange={ev => setType(ev.target.value)} aria-label="Requirement type" disabled={!!requirement || isBathTeam(state)}>{isBathTeam(state) ? <option value="bath_tub">Bath tubs</option>
+          : <><option value="frp_pool">FRP (fiberglass) pool</option><option value="styling">Tiling</option><option value="waterproofing">Waterproofing</option><option value="equipment">Equipment</option><option value="consultancy">Consultancy</option><option value="bath_tub">Bath tubs</option></>}</select></label>
       </div>
       <h3 className="fp-form-title">Customer</h3>
       <div className="form-grid">
@@ -556,7 +641,7 @@ function RequirementForm({ ctx, requirement, close, onSaved }) {
         <label className="wide">Site address (optional)<input maxLength={500} value={values.address} onChange={ev => set('address', ev.target.value)}/></label>
       </div>
 
-      {equipment ? equipFields : consultancy ? consultFields : styling ? stylingFields : waterproofing ? waterproofFields : jacuzzi ? <>
+      {bathTub ? bathFields : equipment ? equipFields : consultancy ? consultFields : styling ? stylingFields : waterproofing ? waterproofFields : jacuzzi ? <>
         <h3 className="fp-form-title">Jacuzzi system</h3>
         <div className="form-grid fp-three"><label>Number of seats<select required value={seats} onChange={ev => setSeats(ev.target.value)}><option value="">Choose</option>{[2, 4, 6, 8, 10].map(n => <option key={n} value={n}>{n} seats{priceFor(n) != null ? ` · ${inr(priceFor(n))}` : ''}</option>)}</select></label></div>
       </> : <>
@@ -604,19 +689,23 @@ function RequirementForm({ ctx, requirement, close, onSaved }) {
             ? <button type="button" className="text-button" onClick={() => setD('sitOuts', [...details.sitOuts, { side: 'West', lengthIn: '18', widthIn: '18', heightIn: '18' }])}>+ Add {details.sitOuts.length ? 'another sit out' : 'a sit out'}</button>
             : <span className="muted small-text">4 sit outs is the most for one pool.</span>}
         </div>
-        <label>Number of steps (1 ft × 1 ft each)<input type="number" min="0" max="10" step="1" value={details.steps} onChange={ev => setD('steps', ev.target.value)}/></label>
+        <label>Steps<select value={details.stepsEnabled ? 'yes' : 'no'} onChange={ev => setD('stepsEnabled', ev.target.value === 'yes')}><option value="no">No</option><option value="yes">Yes</option></select></label>
+        {details.stepsEnabled && <p className="muted small-text">{autoSteps(details.depthFt)} step{autoSteps(details.depthFt) === 1 ? '' : 's'}, worked out from the {ft(details.depthFt || 0)} ft depth (each step is 1 ft × 1 ft).</p>}
       </div>
 
       <h3 className="fp-form-title">Water, fountain and extras</h3>
       <div className="form-grid fp-three">
-        <label>Water descents<select value={details.waterDescents} onChange={ev => setD('waterDescents', ev.target.value)}>{WATER_DESCENT_OPTIONS.map(n => <option key={n} value={n}>{n}</option>)}</select></label>
+        <label>Water descent<select value={details.waterDescents === '0' ? 'no' : 'yes'} onChange={ev => setD('waterDescents', ev.target.value === 'yes' ? '1' : '0')}><option value="no">No</option><option value="yes">Yes</option></select></label>
         {details.waterDescents !== '0' && <label>Water descent height<select value={details.waterDescentFt} onChange={ev => setD('waterDescentFt', ev.target.value)}>{[1, 2, 3, 4, 5].map(n => <option key={n} value={String(n)}>{n} ft</option>)}</select></label>}
+        {details.waterDescents !== '0' && <label>How many water descents<select value={details.waterDescents} onChange={ev => setD('waterDescents', ev.target.value)}>{WATER_DESCENT_OPTIONS.map(n => <option key={n} value={n}>{n}</option>)}</select></label>}
+        <label>Extra lights<select value={details.extraLights} onChange={ev => setD('extraLights', ev.target.value)}>{EXTRA_LIGHT_OPTIONS.map(n => <option key={n} value={n}>{n === '0' ? 'None' : `${n} extra`}</option>)}</select></label>
         <label>Fountain<select value={details.fountain} onChange={ev => setD('fountain', ev.target.value)}>{FOUNTAIN_OPTIONS.map(([v, l]) => <option key={v} value={v}>{l}</option>)}</select></label>
         <label className="fp-check"><input type="checkbox" checked={details.robotCleaner} onChange={ev => setD('robotCleaner', ev.target.checked)}/>Robotic pool cleaner</label>
         <label>Jacuzzi<select value={details.jacuzziSeats} onChange={ev => setD('jacuzziSeats', ev.target.value)}><option value="none">None</option>{[2, 4, 6, 8].map(n => <option key={n} value={String(n)}>{`${n}-seater${priceFor(n) != null ? ` · ${inr(priceFor(n))}` : ''}`}</option>)}</select></label>
       </div>
-      <h3 className="fp-form-title">Special requirements</h3>
-      <div className="fp-check-grid">{SPECIAL_OPTIONS.map(o => <label key={o} className="fp-check"><input type="checkbox" checked={details.special.includes(o)} onChange={ev => setD('special', ev.target.checked ? [...details.special, o] : details.special.filter(x => x !== o))}/>{o}</label>)}</div>
+      {e?.lightsStandard != null && <p className="muted small-text">{e.lightsStandard} light{e.lightsStandard === 1 ? '' : 's'} come with the pool{Number(details.extraLights) > 0 ? `, plus ${details.extraLights} extra` : ''}. Water descents, extra lights, the fountain and the robotic cleaner are added to the price.</p>}
+      {SPECIAL_OPTIONS.length > 0 && <><h3 className="fp-form-title">Special requirements</h3>
+      <div className="fp-check-grid">{SPECIAL_OPTIONS.map(o => <label key={o} className="fp-check"><input type="checkbox" checked={details.special.includes(o)} onChange={ev => setD('special', ev.target.checked ? [...details.special, o] : details.special.filter(x => x !== o))}/>{o}</label>)}</div></>}
 
       <h3 className="fp-form-title">Other optional upgrades</h3>
       <div className="fp-check-grid">{upgrades.map(u => <label key={u.code} className="fp-check"><input type="checkbox" checked={details.upgrades.includes(u.code)}
@@ -625,7 +714,9 @@ function RequirementForm({ ctx, requirement, close, onSaved }) {
       <label className="spaced">Notes for the office (optional)<textarea rows={3} maxLength={2000} value={details.notes} onChange={ev => setD('notes', ev.target.value)} placeholder="Site access, budget, timeline, anything else the customer said"/></label>
       <div className="fp-preview" aria-live="polite">
         <div className="fp-preview-head"><Bot size={17}/><strong>What the quotation agent will prepare</strong><span>Rules only · no AI credits</span></div>
-        {equipment ? (equip.items.some(i => i.code) ? <div className="fp-preview-grid"><div><small>Items</small><strong>{equip.items.filter(i => i.code).length}</strong></div>{!field && <div className="fp-preview-price"><small>Each item at twice its Minder price</small><strong>{inr(equipEstimate)} + GST</strong></div>}</div> : <p className="muted">Choose the items from the Minder list.</p>)
+        {bathTub ? (bathItems.some(i => i.code) ? <div className="fp-preview-grid"><div><small>Items</small><strong>{bathCodes.length}</strong></div><div className="fp-preview-price"><small>From the bath tub price list</small><strong>{inr(bathTotal)} + GST, transport extra</strong></div></div>
+            : <p className="muted">Choose the bath tubs and accessories from the price list.</p>)
+          : equipment ? (equip.items.some(i => i.code) ? <div className="fp-preview-grid"><div><small>Items</small><strong>{equip.items.filter(i => i.code).length}</strong></div>{!field && <div className="fp-preview-price"><small>Each item at twice its Minder price</small><strong>{inr(equipEstimate)} + GST</strong></div>}</div> : <p className="muted">Choose the items from the Minder list.</p>)
           : consultancy ? (Number(cons.price) > 0 ? <div className="fp-preview-grid"><div className="fp-preview-price"><small>Consultancy price, {cons.audience === 'architect' ? 'architects' : 'end user'} format</small><strong>{inr(cons.price)} + GST</strong></div></div> : <p className="muted">Enter the consultancy price.</p>)
           : styling ? stylingSummary : waterproofing ? waterproofSummary : jacuzzi ? <p className="muted">{seats ? `The ${seats}-seater system is priced from the jacuzzi system price list: ${inr(priceFor(Number(seats)) ?? 0)} + GST.` : 'Choose the number of seats to see the price.'}</p>
           : !sized ? <p className="muted">Enter the pool length, width and depth to see the sizes and equipment.</p>
@@ -640,7 +731,7 @@ function RequirementForm({ ctx, requirement, close, onSaved }) {
             </div>{(preview.issues || []).map((i, n) => <p key={n} className={`fp-issue ${i.level}`}>{i.text}</p>)}</>}
       </div>
       {error && <p className="error-inline" role="alert">{error}</p>}
-      <div className="form-footer"><Button type="button" onClick={close}>Cancel</Button><Button type="submit" primary disabled={saving || integratedTooLong || (jacuzzi && !seats) || (styling && !stylingReady(styled)) || (waterproofing && !(Number(wp.lengthFt) > 0 && Number(wp.breadthFt) > 0)) || (equipment && !equipReady) || (consultancy && !consultReady)}>{saving ? 'Preparing quotation…' : requirement ? 'Save and prepare a new quotation' : 'Submit requirement'}</Button></div>
+      <div className="form-footer"><Button type="button" onClick={close}>Cancel</Button><Button type="submit" primary disabled={saving || integratedTooLong || (jacuzzi && !seats) || (styling && !stylingReady(styled)) || (waterproofing && !(Number(wp.lengthFt) > 0 && Number(wp.breadthFt) > 0)) || (equipment && !equipReady) || (bathTub && !bathReady) || (consultancy && !consultReady)}>{saving ? 'Preparing quotation…' : requirement ? 'Save and prepare a new quotation' : 'Submit requirement'}</Button></div>
     </form>
   </Sheet>;
 }
@@ -734,6 +825,14 @@ function defaultRemark(prev, x) {
   return names.length || total ? `Updated quotation ${x.reference}.${names.length ? ` Revised: ${list(names)}.` : ''}${total}` : '';
 }
 
+// Shell rate after a percentage or per sq ft discount, e.g. 10% of ₹1,000 → ₹900; ₹20 off → ₹980
+const shellRateAfter = (rate, mode, value) => Math.max(0, Math.round((mode === 'percent' ? rate * (1 - value / 100) : rate - value) * 100) / 100);
+function discountText(p) {
+  if (p.discountMode === 'percent') return `${num(p.discountValue)}% off the FRP shell rate (now ${rupees(p.shellRateAfterDiscount)} per sq ft) · ${inr(p.discount)}`;
+  if (p.discountMode === 'per_sqft') return `${rupees(p.discountValue)} off the FRP shell rate per sq ft (now ${rupees(p.shellRateAfterDiscount)}) · ${inr(p.discount)}`;
+  return `${inr(p.discount)} off the package price`;
+}
+
 function FrpQuoteSheet({ ctx, quote: x, close, open, show }) {
   const { state, notify, refresh } = ctx, p = x.proposal, priced = canPrice(state);
   const quotes = state.records.frpQuote || [];
@@ -745,10 +844,13 @@ function FrpQuoteSheet({ ctx, quote: x, close, open, show }) {
   const [mode, setMode] = useState(''), [price, setPrice] = useState(x.specialPrice ?? ''), [reason, setReason] = useState(x.specialReason || ''), [note, setNote] = useState('');
   const [remark, setRemark] = useState(''), [rates, setRates] = useState({}), [working, setWorking] = useState(false), [error, setError] = useState('');
   const [discount, setDiscount] = useState(''), [discountReason, setDiscountReason] = useState('');
+  const isPool = (p.product || 'frp') === 'frp';
+  const shellLine = (x.lines || []).find(l => l.code === 'shell');
+  const [discountMode, setDiscountMode] = useState(isPool ? (p.discountMode && p.discountMode !== 'amount' ? p.discountMode : 'percent') : 'amount');
   const regenerated = useRef(false);
   // A regenerated version opens ready to send, with a remark that says what changed.
   useEffect(() => {
-    setPrice(x.specialPrice ?? ''); setReason(x.specialReason || ''); setNote(''); setRates({}); setError(''); setDiscount(''); setDiscountReason('');
+    setPrice(x.specialPrice ?? ''); setReason(x.specialReason || ''); setNote(''); setRates({}); setError(''); setDiscount(''); setDiscountReason(''); setDiscountMode(isPool ? (p.discountMode && p.discountMode !== 'amount' ? p.discountMode : 'percent') : 'amount');
     setMode(regenerated.current && x.status === 'draft' && !direct ? 'send' : '');
     setRemark(regenerated.current ? defaultRemark(prev, x) : '');
     regenerated.current = false;
@@ -770,13 +872,13 @@ function FrpQuoteSheet({ ctx, quote: x, close, open, show }) {
     direct ? `${x.reference} approved and dated today.` : `${x.reference} approved and sent to ${siteName}.`);
   const startSend = () => { setRemark(old => old || defaultRemark(prev, x)); setMode('send'); };
 
-  const fields = [['Customer', `${p.customer.name} · ${p.customer.phone}`], ['Site', [p.customer.location, p.customer.address].filter(Boolean).join(' · ')], ...(p.product === 'jacuzzi' ? [['System', `${p.system.name} · ${p.system.included.join(', ')}`]] : p.product === 'equipment' ? equipQuoteFields(p) : p.product === 'consultancy' ? consultQuoteFields(p) : p.product === 'waterproofing' ? waterproofQuoteFields(p) : p.product === 'styling' ? stylingQuoteFields(p) : [['Pool', `${sizeOf(p.pool)} × ${ft(p.pool.depthFt)} ft · ${num(p.pool.areaSqft)} sq ft · ${num(p.pool.volumeL)} L`]]),
+  const fields = [['Customer', `${p.customer.name} · ${p.customer.phone}`], ['Site', [p.customer.location, p.customer.address].filter(Boolean).join(' · ')], ...(p.product === 'jacuzzi' ? [['System', `${p.system.name} · ${p.system.included.join(', ')}`]] : p.product === 'bath_tub' ? bathQuoteFields(p) : p.product === 'equipment' ? equipQuoteFields(p) : p.product === 'consultancy' ? consultQuoteFields(p) : p.product === 'waterproofing' ? waterproofQuoteFields(p) : p.product === 'styling' ? stylingQuoteFields(p) : [['Pool', `${sizeOf(p.pool)} × ${ft(p.pool.depthFt)} ft · ${num(p.pool.areaSqft)} sq ft · ${num(p.pool.volumeL)} L`]]),
     ['Package price', `${inr(x.total)} + GST${x.specialPrice != null ? ' (special price)' : ''}`], [x.status === 'approved' ? 'Valid till' : 'Prepared', x.status === 'approved' ? day(x.validTill) : dateTime(x.createdAt)],
     ['Requirement', `${p.requirementNumber} · taken by ${p.preparedBy?.name || '—'}`], req?.referredBy && ['Referred by', req.referredBy],
     x.approvedBy && [direct ? 'Approved' : 'Approved and sent', `${state.users.find(u => u.id === x.approvedBy)?.name || '—'} · ${dateTime(x.approvedAt)}`],
     x.remark && ['Remark sent', x.remark],
-    p.discount > 0 && ['Discount', `${inr(p.discount)} off the package price`]].filter(Boolean);
-  return <Sheet large title={x.reference} eyebrow={`${p.product === 'jacuzzi' ? 'JACUZZI SYSTEM' : p.product === 'styling' ? 'TILING PROPOSAL' : p.product === 'waterproofing' ? 'WATERPROOFING PROPOSAL' : p.product === 'equipment' ? 'EQUIPMENT QUOTATION' : p.product === 'consultancy' ? 'CONSULTANCY PROPOSAL' : 'FRP PROPOSAL'} · V${x.version}`} close={close}>
+    p.discount > 0 && ['Discount', discountText(p)]].filter(Boolean);
+  return <Sheet large title={x.reference} eyebrow={`${p.product === 'jacuzzi' ? 'JACUZZI SYSTEM' : p.product === 'styling' ? 'TILING PROPOSAL' : p.product === 'waterproofing' ? 'WATERPROOFING PROPOSAL' : p.product === 'equipment' ? 'EQUIPMENT QUOTATION' : p.product === 'bath_tub' ? 'BATH TUB QUOTATION' : p.product === 'consultancy' ? 'CONSULTANCY PROPOSAL' : 'FRP PROPOSAL'} · V${x.version}`} close={close}>
     <div className="fp-sheet-status"><StatusBadge map={QUOTE_STATUS} status={x.status}/><span className="muted">{x.name}</span></div>
     <div className="record-details">{fields.map(([k, v]) => <div className={`detail-field ${k === 'Remark sent' ? 'wide' : ''}`} key={k}><label>{k}</label><p>{v}</p></div>)}</div>
     {(x.issues || []).map((i, n) => <p key={n} className={`fp-issue ${i.level}`}>{i.text}</p>)}
@@ -821,22 +923,28 @@ function FrpQuoteSheet({ ctx, quote: x, close, open, show }) {
       <Button primary disabled={working} onClick={() => go(() => rpc('set_frp_special_price', { p_quote: x.id, p_price: price === '' ? null : Number(price), p_reason: reason }), 'Special price saved.')}>Save price</Button>
       {x.specialPrice != null && <Button disabled={working} onClick={() => go(() => rpc('set_frp_special_price', { p_quote: x.id, p_price: null, p_reason: '' }), 'Back to the price-list total.')}>Use price list</Button>}</div>}
     {mode === 'discount' && <div className="setting-form">
-      <label>Discount off the package price, before GST (₹)<input type="number" min="0" step="1" value={discount} onChange={ev => setDiscount(ev.target.value)} placeholder={p.discount ? String(p.discount) : '0'}/></label>
+      {isPool && <label>Discount type<select value={discountMode} onChange={ev => { setDiscountMode(ev.target.value); setDiscount(''); }}>
+        <option value="percent">Percentage of the FRP shell rate</option><option value="per_sqft">Rupees off the FRP shell rate (per sq ft)</option><option value="amount">Flat amount off the package price</option></select></label>}
+      <label>{discountMode === 'percent' ? 'Discount (%)' : discountMode === 'per_sqft' ? 'Discount (₹ per sq ft)' : 'Discount off the package price, before GST (₹)'}
+        <input type="number" min="0" max={discountMode === 'percent' ? 100 : discountMode === 'per_sqft' ? shellLine?.rate ?? undefined : undefined} step={discountMode === 'amount' ? 1 : 0.5} value={discount} onChange={ev => setDiscount(ev.target.value)}
+          placeholder={p.discountMode === discountMode && p.discountValue != null ? String(p.discountValue) : discountMode === 'amount' && p.discount && (p.discountMode || 'amount') === 'amount' ? String(p.discount) : '0'}/></label>
+      {discountMode !== 'amount' && shellLine?.rate != null && Number(discount) > 0 && <p className="muted small-text">
+        Shell rate {rupees(shellLine.rate)} → {rupees(shellRateAfter(shellLine.rate, discountMode, Number(discount)))} per sq ft, a discount of {inr(Math.round(shellLine.qty * (shellLine.rate - shellRateAfter(shellLine.rate, discountMode, Number(discount)))))} on {num(shellLine.qty)} sq ft.</p>}
       <label>Reason (internal, not shown to the customer)<input value={discountReason} onChange={ev => setDiscountReason(ev.target.value)} placeholder="e.g. Repeat customer, paid in advance"/></label>
       <p className="muted small-text">{x.status === 'approved' || direct ? 'The discount is a new version of the quotation.' : 'The discount is a new version. It waits for approval again, like a price change.'} Enter 0 to remove it.</p>
-      <div className="fp-actions"><Button primary disabled={working} onClick={() => go(() => rpc('set_frp_discount', { p_quote: x.id, p_amount: discount === '' ? 0 : Number(discount), p_reason: discountReason }),
+      <div className="fp-actions"><Button primary disabled={working} onClick={() => go(() => rpc('set_frp_shell_discount', { p_quote: x.id, p_mode: discountMode, p_value: discount === '' ? 0 : Number(discount), p_reason: discountReason }),
         next => `Discount saved. The agent prepared ${next.reference} at ${inr(next.total)} + GST.${direct ? '' : ' Approve it to send it on.'}`, next => show ? show(next.id) : close())}>Save discount</Button>
         <Button onClick={() => setMode('')}>Cancel</Button></div></div>}
     {mode === 'back' && <div className="setting-form"><label>What needs to change<input value={note} onChange={ev => setNote(ev.target.value)} placeholder="e.g. Confirm the depth with the customer"/></label>
       <Button primary disabled={working} onClick={() => go(() => rpc('review_frp_quote', { p_quote: x.id, p_decision: 'returned', p_note: note }), 'Sent back to the person who took the requirement.')}>Send back</Button></div>}
     {error && <p className="error-inline" role="alert">{error}</p>}
     <h3 className="section-heading">What the agent did</h3>
-    {p.product === 'jacuzzi' ? <JacuzziSteps quote={x}/> : p.product === 'styling' ? <StylingSteps quote={x}/> : p.product === 'waterproofing' ? <WaterproofSteps quote={x}/> : p.product === 'equipment' || p.product === 'consultancy' ? <SimpleSteps quote={x}/> : <AgentSteps quote={x}/>}
+    {p.product === 'jacuzzi' ? <JacuzziSteps quote={x}/> : p.product === 'styling' ? <StylingSteps quote={x}/> : p.product === 'waterproofing' ? <WaterproofSteps quote={x}/> : p.product === 'equipment' || p.product === 'consultancy' || p.product === 'bath_tub' ? <SimpleSteps quote={x}/> : <AgentSteps quote={x}/>}
     {x.lines && <><h3 className="section-heading">Price build-up (internal)</h3>
       <div className="fp-lines"><table><thead><tr><th>Item</th><th>Qty</th><th>Rate</th><th>Amount</th></tr></thead><tbody>
         {x.lines.map(l => <tr key={l.code}><td>{l.name}{l.edited && <small>Office price · list {l.listRate == null ? '—' : rupees(l.listRate)}</small>}</td><td>{num(l.qty)} {l.unit}</td><td>{l.rate == null ? '—' : rupees(l.rate)}</td><td>{rupees(l.amount)}</td></tr>)}
         <tr className="fp-sum"><td colSpan={3}>Sum of lines</td><td>{rupees(x.subtotal)}</td></tr>
-        {p.discount > 0 && x.specialPrice == null && <tr className="fp-sum"><td colSpan={3}>Discount</td><td>−{rupees(p.discount)}</td></tr>}
+        {p.discount > 0 && x.specialPrice == null && <tr className="fp-sum"><td colSpan={3}>Discount · {discountText(p)}</td><td>−{rupees(p.discount)}</td></tr>}
         <tr className="fp-sum"><td colSpan={3}>Package price{x.specialPrice != null ? ' (special)' : ''}</td><td>{inr(x.total)}</td></tr>
       </tbody></table></div></>}
     <h3 className="section-heading">Payment stages</h3>
@@ -956,7 +1064,11 @@ function includedCards(p) {
     { key: 'shell', art: ART.shell(pool.tileColour), title: 'Fiberglass pool shell', text: `Multilayer glass-fibre shell (${num(pool.areaSqft)} sq ft) with ISO NPG gel coat in your chosen ${pool.tileColour.toLowerCase()} square tile print (${tile} tiles).` },
     { key: 'filtration', art: ART.filtration(), title: 'Filtration system', text: `${e.filter}Ø sand filter, ${num(e.mediaKg)} kg filter media and a ${ft(e.pumpHp)} hp re-circulation pump, to keep your water clean and clear.` },
     { key: 'fittings', art: <Icon.skimmer/>, title: fitTitle, text: `${upper(list([...fittings, 'all interconnecting plumbing for the main pool']))}.` },
-    e.lights > 0 && { key: 'lights', art: <Icon.light/>, title: 'Colour LED lighting', text: `${e.lights} underwater RGB colour light${e.lights === 1 ? '' : 's'} with remote controller, rain-proof driver and electrical cable.` },
+    e.lights > 0 && { key: 'lights', art: <Icon.light/>, title: 'Colour LED lighting', text: `${e.lights} underwater RGB colour light${e.lights === 1 ? '' : 's'}${e.extraLights > 0 ? ` (including ${e.extraLights} extra)` : ''} with remote controller, rain-proof driver and electrical cable.` },
+    e.steps > 0 && { key: 'steps', art: <Icon.ladder/>, title: 'Built-in steps', text: `${e.steps} moulded step${e.steps === 1 ? '' : 's'}, each 1 ft high and 1 ft deep, for an easy walk-in entry.` },
+    e.waterDescents > 0 && { key: 'descent', art: <Icon.check/>, title: e.waterDescents === 1 ? 'Water descent' : 'Water descents', text: `${e.waterDescents === 1 ? 'A' : e.waterDescents} ${ft(e.waterDescentFt)} ft water descent${e.waterDescents === 1 ? '' : 's'} with ${e.extraPumps === 1 ? 'its own 1.5 hp pump' : `${e.extraPumps} extra 1.5 hp pumps`} and plumbing.` },
+    e.fountain && e.fountain !== 'none' && { key: 'fountain', art: <Icon.check/>, title: 'Fountain', text: `${FOUNTAIN_OPTIONS.find(([v]) => v === e.fountain)?.[1] || 'Decorative'} fountain, fitted and connected.` },
+    e.robotCleaner && { key: 'robot', art: <Icon.check/>, title: 'Robotic pool cleaner', text: 'An automatic robotic cleaner for the floor and walls.' },
     e.ladders > 0 && { key: 'ladder', art: <Icon.ladder/>, title: e.ladders === 1 ? 'Stainless steel ladder' : 'Stainless steel ladders', text: e.ladders === 1 ? '4-step SS ladder for safe, easy entry and exit.' : `${e.ladders} 4-step SS ladders for safe, easy entry and exit.` },
     { key: 'kit', art: ART.kit(), title: 'Maintenance kit', text: `18" brush, suction head, ${e.hoseM} m suction hose, telescopic pole (2.4–4.8 m), deep net and 2-in-1 test kit${e.dispenser ? ', plus a 7" chemical dispenser with chemicals' : ''}.` },
     { key: 'install', art: <Icon.check/>, title: 'Installation and testing', text: 'Our team installs the pool and the equipment above, then tests everything before handover.' },
@@ -966,7 +1078,7 @@ function includedCards(p) {
 
 const fileName = (quote) => {
   const p = quote.proposal;
-  const what = p.product === 'equipment' ? 'Equipment' : p.product === 'consultancy' ? `Consultancy-${p.consultancy.audience === 'architect' ? 'architects' : 'end-user'}` : p.product === 'waterproofing' ? `Waterproofing-${Math.round(p.waterproofing.areaSqft)}sqft` : p.product === 'styling' ? `Tiling-${p.styling.seriesName}` : p.product === 'jacuzzi' ? `Massage-bath-tub_${p.system.seats}-seater` : `FRP_${ft(p.pool.lengthFt)}x${ft(p.pool.widthFt)}`;
+  const what = p.product === 'bath_tub' ? 'Bath-tubs' : p.product === 'equipment' ? 'Equipment' : p.product === 'consultancy' ? `Consultancy-${p.consultancy.audience === 'architect' ? 'architects' : 'end-user'}` : p.product === 'waterproofing' ? `Waterproofing-${Math.round(p.waterproofing.areaSqft)}sqft` : p.product === 'styling' ? `Tiling-${p.styling.seriesName}` : p.product === 'jacuzzi' ? `Massage-bath-tub_${p.system.seats}-seater` : `FRP_${ft(p.pool.lengthFt)}x${ft(p.pool.widthFt)}`;
   return `Quotation_${p.customer.name}_${p.customer.location}_${what}_Proposal`.replace(/[^A-Za-z0-9.]+/g, '_').replace(/_+/g, '_');
 };
 
@@ -1021,6 +1133,7 @@ export function ProposalDocument({ quote }) {
   if (quote.proposal?.product === 'styling') return <StylingDocument quote={quote}/>;
   if (quote.proposal?.product === 'waterproofing') return <WaterproofDocument quote={quote}/>;
   if (quote.proposal?.product === 'equipment') return <EquipmentDocument quote={quote}/>;
+  if (quote.proposal?.product === 'bath_tub') return <BathTubDocument quote={quote}/>;
   if (quote.proposal?.product === 'consultancy') return <ConsultancyDocument quote={quote}/>;
   const p = quote.proposal, t = p.terms, c = t.company, pool = p.pool, e = p.equipment, w = t.warranty, pay = quote.payments;
   const [, brand = c.name, suffix = ''] = c.name.match(/^(.*?)\s*(\(.*)$/) || [];

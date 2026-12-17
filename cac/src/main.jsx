@@ -10,11 +10,11 @@ import { RequirementsPage, FrpQuotesTab, FrpPriceSettings } from './frp.jsx';
 import logoUrl from './assets/frp/logo.png';
 import './styles.css';
 
-// Field staff (customer visits) see only their requirement forms.
-const navFor = role => role === 'field' ? [['requirements', ClipboardList, 'Requirements']]
+// Field staff (customer visits) and the bath tub team see only their requirement forms.
+const navFor = role => role === 'field' || role === 'bathtub' ? [['requirements', ClipboardList, 'Requirements']]
   : [['quotations', FileText, 'Quotations'], ['requirements', ClipboardList, 'Requirements'], ['drawings', DraftingCompass, 'Drawings vault']];
-const ROLES = ['admin', 'sales', 'engineer', 'commercial', 'project', 'field', 'viewer'];
-const roleLabel = role => role === 'field' ? 'field (customer visits)' : role;
+const ROLES = ['admin', 'sales', 'engineer', 'commercial', 'project', 'field', 'bathtub', 'viewer'];
+const roleLabel = role => role === 'field' ? 'field (customer visits)' : role === 'bathtub' ? 'bath tubs (quotes bath tubs only)' : role;
 const TITLES = {
   quotations: ['Every quotation, in one place.', 'FRP proposals prepared by the quotation agent from requirement forms and the FRP price list.'],
   drawings: ['Every drawing, every revision, checked.', 'RCC, filtration, tiling and FRP drawings for each client or requirement, with checked and approved revisions.'],
@@ -71,12 +71,13 @@ function App() {
   if (!auth) return <Login onLogin={() => { setToast(null); return refresh(); }} notify={notify} toast={toast}/>;
   if (recovery || state.user.mustChangePassword) return <SetPasswordScreen reason={recovery ? 'recovery' : 'temporary'} user={state.user}
     onDone={async () => { setRecovery(false); if (location.hash) history.replaceState(null, '', location.pathname); await refresh(); notify('Password changed.'); }}/>;
-  const field = state.user.role === 'field';
+  const field = state.user.role === 'field' || state.user.role === 'bathtub';
   const NAV = navFor(state.user.role), pages = [...NAV.map(([key]) => key), 'settings'];
   const page = pages.includes(pageState) ? pageState : NAV[0][0];
   const ctx = { state, act, busy, refresh, notify, canWrite: state.user.role !== 'viewer' };
   const [title, subtitle] = page === 'requirements'
-    ? (field ? ['Every customer visit, ready to quote.', 'Fill in a requirement after each visit. The quotation is prepared for you.']
+    ? (state.user.role === 'bathtub' ? ['Every bath tub enquiry, ready to quote.', 'Choose the bath tubs and accessories from the Cresta price list. The quotation is prepared for you.']
+      : field ? ['Every customer visit, ready to quote.', 'Fill in a requirement after each visit. The quotation is prepared for you.']
       : ['What customers asked for, ready to quote.', 'Requirements from customer visits, each with the quotation the FRP agent prepared.'])
     : TITLES[page];
   return <div className="app-shell">
